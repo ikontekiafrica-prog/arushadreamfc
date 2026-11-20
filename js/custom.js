@@ -160,25 +160,30 @@
             e.preventDefault();
             var playerName = $('#player_name').val();
             var dob = $('#player_dob').val();
+            var gender = $('#player_gender').val();
             var category = $('#player_category').val();
+            var position = $('#player_position').val();
             var parentName = $('#parent_name').val();
             var parentPhone = $('#parent_phone').val();
+            var location = $('#player_location').val();
             var school = $('#player_school').val();
             var notes = $('#player_notes').val();
 
-            var text = 'ADFC FREE REGISTRATION ENROLLMENT:\n' +
-                '• Player: ' + playerName + ' (DOB: ' + dob + ')\n' +
+            var text = 'ADFC 100% FREE REGISTRATION ENROLLMENT (NO JOINING FEE):\n' +
+                '• Player: ' + playerName + ' (' + gender + ', DOB: ' + dob + ')\n' +
                 '• Age Category: ' + category + '\n' +
+                '• Preferred Position: ' + position + '\n' +
                 '• School: ' + school + '\n' +
                 '• Parent/Guardian: ' + parentName + ' (' + parentPhone + ')\n' +
-                '• Notes: ' + notes;
+                '• Ward / Street: ' + location + '\n' +
+                '• Notes: ' + (notes || 'None');
 
             var waUrl = 'https://wa.me/255752553876?text=' + encodeURIComponent(text);
 
             $('#join_form_response').html(
                 '<div class="alert alert-success" style="margin-top:20px; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:20px;">' +
-                '<h4><i class="fa fa-check-circle"></i> Registration Details Submitted!</h4>' +
-                '<p>Thank you for enrolling <strong>' + playerName + '</strong> with Arusha Dream FC. Training, kits, and equipment are 100% free.</p>' +
+                '<h4><i class="fa fa-check-circle"></i> Free Registration Details Submitted!</h4>' +
+                '<p>Thank you for enrolling <strong>' + playerName + '</strong> with Arusha Dream FC. As a 100% charity centre, there is <strong>no joining fee</strong>; training, kits, and equipment are completely free.</p>' +
                 '<p>Click below to notify Team Manager Engineer Matokeo Owden via WhatsApp to confirm the next training schedule:</p>' +
                 '<a href="' + waUrl + '" target="_blank" class="btn-whatsapp-direct"><i class="fa fa-whatsapp"></i> Confirm Registration via WhatsApp</a>' +
                 '</div>'
@@ -318,40 +323,85 @@ var TxtType = function(el, toRotate, period) {
                 css.type = "text/css";
                 css.innerHTML = ".typewrite > .wrap { border-right: 0.08em solid #fff}";
                 document.body.appendChild(css);
-            };   
-   
-
-         
-            window.onload = function() {
-                var elements = document.getElementsByClassName('typewrite');
-                for (var i=0; i<elements.length; i++) {
-                    var toRotate = elements[i].getAttribute('data-type');
-                    var period = elements[i].getAttribute('data-period');
-                    if (toRotate) {
-                      new TxtType(elements[i], JSON.parse(toRotate), period);
-                    }
-                }
-                // INJECT CSS
-                var css = document.createElement("style");
-                css.type = "text/css";
-                css.innerHTML = ".typewrite > .wrap { border-right: 0.08em solid #fff}";
-                document.body.appendChild(css);
             };
 			
 /** menu **/
 
-$(document).ready(function(){
-          $(".dropdown").hover(            
-              function() {
-                  $('.dropdown-menu', this).not('.in .dropdown-menu').stop(true,true).slideDown("400");
-                  $(this).toggleClass('open');        
-              },
-              function() {
-                  $('.dropdown-menu', this).not('.in .dropdown-menu').stop(true,true).slideUp("400");
-                  $(this).toggleClass('open');       
-              }
-          );
-         });
+(function() {
+    function closeAllDropdowns(exceptLi) {
+        var openItems = document.querySelectorAll('#site-header-inner .nav.navbar-nav > li.dropdown.open');
+        openItems.forEach(function(item) {
+            if (exceptLi && item === exceptLi) return;
+            item.classList.remove('open');
+            delete item.dataset.closedByClick;
+            var btn = item.querySelector('.nav-arrow-toggle');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+            var menu = item.querySelector('.dropdown-menu');
+            if (menu) menu.style.display = '';
+        });
+    }
+
+    // Delegated click handler for arrow toggle button (works on desktop & mobile, even after async header load)
+    document.addEventListener('click', function(e) {
+        var arrowBtn = e.target.closest ? e.target.closest('#site-header-inner .nav-arrow-toggle') : null;
+        if (arrowBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            var li = arrowBtn.closest('li.dropdown');
+            if (!li) return;
+            var willOpen = !li.classList.contains('open');
+            closeAllDropdowns(li);
+            if (willOpen) {
+                li.classList.add('open');
+                delete li.dataset.closedByClick;
+                arrowBtn.setAttribute('aria-expanded', 'true');
+            } else {
+                li.classList.remove('open');
+                li.dataset.closedByClick = '1';
+                arrowBtn.setAttribute('aria-expanded', 'false');
+            }
+            return;
+        }
+
+        // Collapse mobile menu when clicking a sub-link on the same page (#anchor)
+        var subLink = e.target.closest ? e.target.closest('#site-header-inner .dropdown-menu a') : null;
+        if (subLink) {
+            closeAllDropdowns(null);
+            var collapseEl = document.querySelector('#site-header-inner .js-navbar-collapse');
+            if (collapseEl && collapseEl.classList.contains('in') && window.jQuery) {
+                window.jQuery(collapseEl).collapse('hide');
+            }
+            return;
+        }
+
+        // Click outside nav closes all open dropdowns
+        if (!e.target.closest || !e.target.closest('#site-header-inner .nav.navbar-nav')) {
+            closeAllDropdowns(null);
+        }
+    });
+
+    // Delegated desktop hover (only > 1000px) so hovering opens cleanly without fighting arrow clicks
+    document.addEventListener('mouseover', function(e) {
+        if (window.innerWidth <= 1000) return;
+        var li = e.target.closest ? e.target.closest('#site-header-inner .nav.navbar-nav > li.dropdown') : null;
+        if (!li || (e.relatedTarget && li.contains(e.relatedTarget))) return;
+        if (li.dataset.closedByClick === '1') return;
+        closeAllDropdowns(li);
+        li.classList.add('open');
+        var btn = li.querySelector('.nav-arrow-toggle');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+    });
+
+    document.addEventListener('mouseout', function(e) {
+        if (window.innerWidth <= 1000) return;
+        var li = e.target.closest ? e.target.closest('#site-header-inner .nav.navbar-nav > li.dropdown') : null;
+        if (!li || (e.relatedTarget && li.contains(e.relatedTarget))) return;
+        li.classList.remove('open');
+        delete li.dataset.closedByClick;
+        var btn = li.querySelector('.nav-arrow-toggle');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+})();
 		 
 /** slider js **/
 
@@ -401,28 +451,22 @@ $(document).ready(function(){
    CLIENT-SIDE LIVE SEARCH ENGINE & MODAL
 ================================================================== */
 var ADFC_SEARCH_INDEX = [
-    { title: "Home Page", url: "index.html", snippet: "Arusha Dream Football Centre official portal, news, upcoming match fixtures, and youth announcements." },
-    { title: "About Our Academy", url: "about.html", snippet: "Charity background, motto 'Dream • Develop • Believe • Achieve', core pillars, leadership and philosophy." },
+    { title: "Home Page", url: "index.html", snippet: "Arusha Dream Football Centre official portal empowering talents across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania." },
+    { title: "Profile, Founders, Challenges & Legal Docs", url: "about.html", snippet: "Centre profile, Founders Dennis Zacharia Shemtoi & Eng. Matokeo Owden, Technical Director Fikiri Elias Mahiza, Challenges, and Legal Documents." },
+    { title: "Challenges Faced by the Centre", url: "about.html#challenges", snippet: "No permanent training playgrounds, transport, tournament costs, training equipment, hostels, food, water, training shoes, and staff salaries." },
+    { title: "Tools & Equipments Owned vs. Required (Missing)", url: "equipment.html", snippet: "90+ footballs, 70+ pairs of shoes, cones, bibs, ladders, hurdles, mannequins, Veo Sports Camera, FORZA mini goals, conditioning dummy, and travelling uniforms." },
+    { title: "Travelling Uniforms & Match Kits", url: "equipment.html#uniforms", snippet: "Official travelling tracksuits, Tribute match kits, and squad uniforms for ages 5 to U20." },
     { title: "Programs & Age Groups (U6 to U20)", url: "programs.html", snippet: "Structured training pathways for boys & girls: U6-U8, U9-U11, U12-U13, U14-U15, U16-U17, U18-U20 and Women's Football." },
-    { title: "U6 - U8 Grassroots Program", url: "programs.html#u8", snippet: "Introduction to football, movement, fun, coordination and enjoyment for young kids in Arusha." },
-    { title: "U9 - U11 Ball Mastery", url: "programs.html#u11", snippet: "Basic techniques, ball mastery, 1v1 dribbling and early teamwork development." },
-    { title: "U12 - U13 Technique & Spatial Awareness", url: "programs.html#u13", snippet: "Technical development, positional play, game understanding, and confidence building." },
-    { title: "U14 - U15 Tactical & Physical Growth", url: "programs.html#u15", snippet: "Tactics, speed, strength, agility, and decision-making on the pitch." },
-    { title: "U16 - U17 Competition Squad", url: "programs.html#u17", snippet: "Competitive match play, tactical discipline, and tournament exposure." },
-    { title: "U18 - U20 Elite Academy", url: "programs.html#u20", snippet: "Elite career preparation, professional club pathways, and competitive excellence." },
-    { title: "Girls' & Women's Football Programme", url: "programs.html#girls", snippet: "Grassroots and youth training empowering girls and young women in football." },
-    { title: "Support Us & Donations", url: "sponsors.html#support-us", snippet: "100% Charity Football Model. Support training equipment, player kits, boots, M-Pesa, Tigo Pesa, and bank donations." },
-    { title: "Sponsors & Strategic Partners", url: "sponsors.html", snippet: "Corporate CSR, kit branding, title partnerships, equipment sponsors, and community partners." },
-    { title: "Donate via M-Pesa & Tigo Pesa", url: "sponsors.html#channels", snippet: "Mobile money donation details: M-Pesa +255 752 553 876 (Engineer Matokeo Owden)." },
-    { title: "Join Free - Player Registration & Trials", url: "join.html", snippet: "100% free enrollment for boys & girls aged 5 to U20. No joining fee, no kit fees, all equipment provided." },
-    { title: "Safeguarding & Child Protection Policy", url: "safeguarding.html", snippet: "Zero tolerance for abuse, safe travel, coach standards, and welfare contact led by Amina Bakari." },
-    { title: "Team & Coaching Staff", url: "team.html", snippet: "Engineer Matokeo Owden (Team Manager), Head Coach Juma Nassor, Youth Coaches & Captains." },
+    { title: "Friendly Matches, Calendar & Opportunities", url: "matches.html", snippet: "Geita Gold FC vs Arusha Dream FC at Aga Khan Ground (Paul Nonga, Zuberi Katwila), Centre Calendar, and player/volunteer opportunities." },
+    { title: "Individual Key Players & Highlight Videos", url: "players.html", snippet: "Key player profiles and match video highlights for Under-20 (17-20 years), 5 to 15 years, and Girls' & Women's squads." },
+    { title: "Sponsors: Tribute Tanzania Limited & Support Us", url: "sponsors.html", snippet: "Sponsored supported so far: Tribute Tanzania Limited (90+ footballs, 70+ pairs shoes, 21 mannequins, 120 bibs, 45+ hurdles) and M-Pesa donations." },
+    { title: "Donate via M-Pesa & Tigo Pesa", url: "sponsors.html#channels", snippet: "Mobile money donation details: M-Pesa +255 752 553 876 (Eng. Matokeo Owden) & Tigo Pesa +255 655 424 590 (Dennis Zacharia Shemtoi)." },
+    { title: "Join Free - Player Registration & Trials", url: "join.html", snippet: "100% free enrollment for boys & girls aged 5 to U20 across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania." },
+    { title: "Safeguarding & Child Protection Policy", url: "safeguarding.html", snippet: "Zero tolerance for abuse, safe travel, coach standards, and child welfare protection." },
+    { title: "Technical Bench, Coaches, Staff & Volunteers", url: "team.html", snippet: "President Dennis Zacharia Shemtoi, CEO Eng. Matokeo Owden, Technical Director Fikiri Elias Mahiza, Coaches Abdul Razack Amir, Musa Hussein Mrisho, and Volunteers." },
     { title: "Latest News & Bulletins", url: "news.html", snippet: "Updates on enrolled players, tournament results, friendly matches, and education mentorship." },
-    { title: "News: Over 65 Enrolled Young Players", url: "news-65-players.html", snippet: "Arusha Dream FC reaches milestone with over 65 registered kids in Sakina and Elerai." },
-    { title: "News: Girls' Football Grassroots Training", url: "news-girls-football.html", snippet: "Dedicated training sessions empowering young female athletes in Arusha." },
-    { title: "News: 100% Free Charity Model", url: "news-charity-model.html", snippet: "How zero-fee training is breaking economic barriers for aspiring footballers." },
-    { title: "News: Football Meets Education Mentorship", url: "news-education-football.html", snippet: "Academic support and life skills development alongside pitch training." },
     { title: "Photo & Match Gallery", url: "gallery.html", snippet: "Stadium photos, training drills, kit distribution, and youth tournament moments." },
+    { title: "Visit Tanzania - Mountains, Rivers, Ocean, Parks & Wildlife", url: "visit-tanzania.html", snippet: "Explore Tanzania's mountains (Kilimanjaro & Mount Meru), rivers (Mara & Rufiji), Indian Ocean (Zanzibar), and national parks & wildlife (Serengeti, Ngorongoro, Tarangire)." },
     { title: "Contact Us & Location", url: "contact.html", snippet: "Plot No. 36/37DD Kware Street, Elerai Ward, Sakina Area, Arusha, Tanzania." }
 ];
 

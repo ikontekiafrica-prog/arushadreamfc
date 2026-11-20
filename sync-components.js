@@ -45,20 +45,21 @@ const layoutScript = `/**
     var rawPath = (window.location.pathname.split('/').pop() || 'index.html').split('?')[0].split('#')[0];
     if (rawPath === '' || rawPath === '/') rawPath = 'index.html';
 
-    var links = document.querySelectorAll('#site-header-inner .nav.navbar-nav > li > a');
+    var links = document.querySelectorAll('#site-header-inner .nav.navbar-nav > li > a, #site-header-inner .nav.navbar-nav > li > .nav-item-split > a');
     links.forEach(function (link) {
       var href = link.getAttribute('href');
-      var li = link.parentElement;
-      if (!li.classList.contains('dropdown')) {
-        if (
-          href === rawPath ||
-          (rawPath.indexOf('news') === 0 && href === 'news.html') ||
-          (rawPath === 'safeguarding.html' && href === 'programs.html')
-        ) {
-          li.classList.add('active');
-        } else {
-          li.classList.remove('active');
-        }
+      var li = link.closest('li');
+      if (!li) return;
+      if (
+        href === rawPath ||
+        (rawPath.indexOf('news') === 0 && href === 'news.html') ||
+        ((rawPath === 'safeguarding.html' || rawPath === 'matches.html') && href === 'programs.html') ||
+        (rawPath === 'equipment.html' && href === 'about.html') ||
+        (rawPath === 'players.html' && href === 'team.html')
+      ) {
+        li.classList.add('active');
+      } else {
+        li.classList.remove('active');
       }
     });
   }

@@ -59,12 +59,30 @@
                            </div>
                            <div class="collapse navbar-collapse js-navbar-collapse">
                               <ul class="nav navbar-nav">
-                                 <li><a href="index.html">Home</a></li>
-                                 <li><a href="about.html">About</a></li>
+                                 <li><a href="index.html" class="nav-primary-link">Home</a></li>
+                                 <li class="dropdown">
+                                    <div class="nav-item-split">
+                                       <a href="about.html" class="nav-primary-link">About</a>
+                                       <button type="button" class="nav-arrow-toggle" aria-expanded="false" aria-label="Toggle About submenu"><span class="nav-chevron">&gt;</span></button>
+                                    </div>
+                                    <ul class="dropdown-menu simple-dropdown-menu">
+                                       <li><a href="about.html"><i class="fa fa-info-circle"></i> Profile &amp; About Us</a></li>
+                                       <li><a href="about.html#founders"><i class="fa fa-users"></i> Founders of the Centre</a></li>
+                                       <li><a href="equipment.html#owned"><i class="fa fa-futbol-o"></i> Tools &amp; Equipments Owned</a></li>
+                                       <li><a href="equipment.html#required"><i class="fa fa-exclamation-triangle"></i> Required Equipment (Missing)</a></li>
+                                       <li><a href="equipment.html#uniforms"><i class="fa fa-tags"></i> Travelling Uniforms</a></li>
+                                       <li><a href="about.html#challenges"><i class="fa fa-flag"></i> Centre Challenges</a></li>
+                                       <li><a href="about.html#legal"><i class="fa fa-file-text-o"></i> Registration &amp; Legal Docs</a></li>
+                                       <li><a href="safeguarding.html"><i class="fa fa-shield"></i> Child Safeguarding</a></li>
+                                    </ul>
+                                 </li>
                                  <li class="dropdown mega-dropdown">
-                                    <a href="programs.html" class="dropdown-toggle" data-toggle="dropdown">Programs <span class="caret"></span></a>				
+                                    <div class="nav-item-split">
+                                       <a href="programs.html" class="nav-primary-link">Programs</a>
+                                       <button type="button" class="nav-arrow-toggle" aria-expanded="false" aria-label="Toggle Programs submenu"><span class="nav-chevron">&gt;</span></button>
+                                    </div>
                                     <ul class="dropdown-menu mega-dropdown-menu">
-                                       <li class="col-sm-8">
+                                       <li class="col-sm-7 hidden-xs hidden-sm">
                                           <ul>
                                              <li class="dropdown-header">Ages 5 to Under-20 Development</li>
                                              <div id="menCollection" class="carousel slide" data-ride="carousel">
@@ -90,27 +108,51 @@
                                              </div>
                                           </ul>
                                        </li>
-                                       <li class="col-sm-4">
+                                       <li class="col-md-5 col-sm-12">
                                           <ul class="menu-inner">
-                                             <li class="dropdown-header"><a href="programs.html" style="color: inherit; text-decoration: none;">All Programs Overview</a></li>
-                                             <li><a href="programs.html#u8">U6 - U8 Grassroots</a></li>
-                                             <li><a href="programs.html#u11">U9 - U11 Ball Mastery</a></li>
-                                             <li><a href="programs.html#u13">U12 - U13 Technique</a></li>
-                                             <li><a href="programs.html#u15">U14 - U15 Tactics & Speed</a></li>
-                                             <li><a href="programs.html#u17">U16 - U17 Competition</a></li>
-                                             <li><a href="programs.html#u20">U18 - U20 Elite Squad</a></li>
-                                             <li><a href="programs.html#girls">Girls' & Women's Football</a></li>
+                                             <li class="dropdown-header"><a href="programs.html" style="color: inherit; text-decoration: none;">Programs, Matches &amp; Calendar</a></li>
+                                             <li><a href="programs.html#u8">U6 - U8 &amp; U9 - U15 Youth</a></li>
+                                             <li><a href="programs.html#u17">U16 - U20 Elite Squads</a></li>
+                                             <li><a href="programs.html#girls">Girls' &amp; Women's Football</a></li>
+                                             <li><a href="matches.html#friendly-matches">Friendly Matches</a></li>
+                                             <li><a href="matches.html#calendar">Calendar of the Centre</a></li>
+                                             <li><a href="matches.html#opportunities">Opportunities &amp; Pathways</a></li>
                                              <li><a href="safeguarding.html">Child Safeguarding</a></li>
                                           </ul>
                                        </li>
                                     </ul>
                                  </li>
-                                 <li><a href="sponsors.html">Sponsors</a></li>
-                                 <li><a href="join.html">Join Free</a></li>
-                                 <li><a href="team.html">Team</a></li>
-                                 <li><a href="news.html">News</a></li>
-                                 <li><a href="gallery.html">Gallery</a></li>
-                                 <li><a href="contact.html">Contact</a></li>
+                                 <li class="dropdown">
+                                    <div class="nav-item-split">
+                                       <a href="sponsors.html" class="nav-primary-link">Sponsors</a>
+                                       <button type="button" class="nav-arrow-toggle" aria-expanded="false" aria-label="Toggle Sponsors submenu"><span class="nav-chevron">&gt;</span></button>
+                                    </div>
+                                    <ul class="dropdown-menu simple-dropdown-menu">
+                                       <li><a href="sponsors.html#tribute"><i class="fa fa-star"></i> Tribute Tanzania Limited</a></li>
+                                       <li><a href="sponsors.html#supported-so-far"><i class="fa fa-check-square-o"></i> Sponsored Supported So Far</a></li>
+                                       <li><a href="sponsors.html#support-us"><i class="fa fa-heart"></i> Support Us &amp; Donate</a></li>
+                                       <li><a href="sponsors.html#corporate-packages"><i class="fa fa-briefcase"></i> Sponsorship Packages</a></li>
+                                       <li><a href="equipment.html#required"><i class="fa fa-wrench"></i> Missing Equipment Needs</a></li>
+                                    </ul>
+                                 </li>
+                                 <li><a href="join.html" class="nav-primary-link">Join Free</a></li>
+                                 <li class="dropdown">
+                                    <div class="nav-item-split">
+                                       <a href="team.html" class="nav-primary-link">Team</a>
+                                       <button type="button" class="nav-arrow-toggle" aria-expanded="false" aria-label="Toggle Team submenu"><span class="nav-chevron">&gt;</span></button>
+                                    </div>
+                                    <ul class="dropdown-menu simple-dropdown-menu">
+                                       <li><a href="team.html#leadership"><i class="fa fa-user"></i> President, CEO &amp; Tech Director</a></li>
+                                       <li><a href="team.html#technical-bench"><i class="fa fa-clipboard"></i> Technical Bench &amp; Staff</a></li>
+                                       <li><a href="team.html#coaches"><i class="fa fa-futbol-o"></i> Coaches &amp; Management</a></li>
+                                       <li><a href="team.html#volunteers"><i class="fa fa-handshake-o"></i> Volunteers &amp; Training Visits</a></li>
+                                       <li><a href="players.html"><i class="fa fa-play-circle"></i> Individual Key Players &amp; Videos</a></li>
+                                    </ul>
+                                 </li>
+                                 <li><a href="news.html" class="nav-primary-link">News</a></li>
+                                 <li><a href="gallery.html" class="nav-primary-link">Gallery</a></li>
+                                 <li><a href="visit-tanzania.html" class="nav-primary-link">Visit Tanzania</a></li>
+                                 <li><a href="contact.html" class="nav-primary-link">Contact</a></li>
                               </ul>
                            </div>
                         </nav>
