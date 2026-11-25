@@ -25,6 +25,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');
 
 require_once dirname(__DIR__) . '/config/database.php';
+require_once dirname(__DIR__) . '/includes/match_lifecycle.php';
 
 $resource = strtolower(trim($_GET['resource'] ?? 'summary'));
 
@@ -44,12 +45,18 @@ if ($resource === 'applicant_status') {
 
 try {
     $pdo = getDB();
+    sync_match_statuses($pdo);
 
     $getNextMatch = static function (PDO $db): ?array {
+        // Earliest active (LIVE NOW or upcoming) match whose 90-minute window has not finished
         $m = $db->query(
-            "SELECT * FROM matches WHERE status = 'upcoming' AND match_date >= NOW() ORDER BY match_date ASC LIMIT 1"
+            "SELECT * FROM matches
+             WHERE status != 'cancelled'
+               AND DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW()
+             ORDER BY match_date ASC
+             LIMIT 1"
         )->fetch();
-        return $m ?: null;
+        return $m ? decorate_match_row($m) : null;
     };
 
     $getStandings = static function (PDO $db): array {
@@ -64,13 +71,15 @@ try {
     switch ($resource) {
         case 'home':
             $nextMatch = $getNextMatch($pdo);
-            $upcoming  = $pdo->query(
+            $upcomingRaw = $pdo->query(
                 "SELECT id, title, home_team, opponent, home_crest, opponent_crest, match_date, venue, category, score, status
                  FROM matches
-                 WHERE status = 'upcoming' AND match_date >= NOW()
+                 WHERE status != 'cancelled'
+                   AND DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW()
                  ORDER BY match_date ASC
                  LIMIT 6"
             )->fetchAll();
+            $upcoming = array_map('decorate_match_row', $upcomingRaw);
             $news = $pdo->query(
                 'SELECT id, title, slug, category, summary, image_url, published_date
                  FROM news_articles
@@ -152,14 +161,38 @@ try {
 
         case 'matches':
             $status = trim($_GET['status'] ?? '');
-            if (in_array($status, ['upcoming', 'completed'], true)) {
-                $order = $status === 'upcoming' ? 'ASC' : 'DESC';
-                $stmt = $pdo->prepare("SELECT * FROM matches WHERE status = :st ORDER BY match_date {$order}");
-                $stmt->execute([':st' => $status]);
-                $data = $stmt->fetchAll();
+            if ($status === 'upcoming') {
+                $rows = $pdo->query(
+                    "SELECT * FROM matches
+                     WHERE status != 'cancelled'
+                       AND DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW()
+                     ORDER BY match_date ASC"
+                )->fetchAll();
+            } elseif ($status === 'completed') {
+                // Only published results (score filled by admin after 90 minutes)
+                $rows = $pdo->query(
+                    "SELECT * FROM matches
+                     WHERE status != 'cancelled'
+                       AND NOW() >= DATE_ADD(match_date, INTERVAL 90 MINUTE)
+                       AND TRIM(COALESCE(score, '')) != ''
+                     ORDER BY match_date DESC"
+                )->fetchAll();
             } else {
-                $data = $pdo->query("SELECT * FROM matches WHERE status != 'cancelled' ORDER BY match_date DESC")->fetchAll();
+                // Public view: Live + Upcoming + Completed WITH published score (hides awaiting_result!)
+                $rows = $pdo->query(
+                    "SELECT * FROM matches
+                     WHERE status != 'cancelled'
+                       AND (
+                         DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW()
+                         OR TRIM(COALESCE(score, '')) != ''
+                       )
+                     ORDER BY
+                       CASE WHEN DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW() THEN 0 ELSE 1 END ASC,
+                       CASE WHEN DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW() THEN match_date END ASC,
+                       match_date DESC"
+                )->fetchAll();
             }
+            $data = array_map('decorate_match_row', $rows);
             break;
 
         case 'gallery':

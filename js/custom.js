@@ -74,43 +74,52 @@
     $('[data-toggle="popover"]').popover()
 
     /* ==============================================
-     MATCH FIXTURE REAL-TIME COUNTDOWN -->
+     MATCH FIXTURE REAL-TIME COUNTDOWN & LIVE LIFECYCLE -->
      Automatically synced with dynamic calendar via window.adfcSetCountdownTarget()
+     Transitions automatically: Upcoming -> LIVE NOW (90 min) -> Full Time refresh
      =============================================== */
     function initMatchCountdown() {
         var el = document.getElementById('countdown-1');
         if (!el) return;
 
-        // Fallback: next upcoming Saturday at 16:00 if no dynamic calendar match loaded
-        function getDefaultNextMatchDate() {
-            var now = new Date();
-            var target = new Date(now);
-            var day = target.getDay();
-            var daysUntilSaturday = (6 - day + 7) % 7;
-            if (daysUntilSaturday === 0 && target.getHours() >= 16) {
-                daysUntilSaturday = 7;
-            }
-            target.setDate(target.getDate() + daysUntilSaturday);
-            target.setHours(16, 0, 0, 0);
-            return target.getTime();
-        }
-
-        var matchTime = getDefaultNextMatchDate();
-        var isDynamicTarget = false;
+        var kickoffMs = null;
+        var fullTimeMs = null;
+        var callbacks = null;
+        var lastPhase = null;
 
         function updateTimer() {
-            var now = new Date().getTime();
-            var distance = matchTime - now;
+            if (!kickoffMs) return;
+            var now = Date.now();
 
-            if (distance < 0) {
-                if (isDynamicTarget) {
-                    distance = 0;
-                } else {
-                    matchTime = getDefaultNextMatchDate();
-                    distance = matchTime - now;
+            if (fullTimeMs && now >= fullTimeMs) {
+                if (lastPhase !== 'fulltime') {
+                    lastPhase = 'fulltime';
+                    if (callbacks && typeof callbacks.onFullTime === 'function') {
+                        callbacks.onFullTime();
+                    }
+                }
+                return;
+            }
+
+            if (now >= kickoffMs) {
+                var elapsedMin = Math.max(1, Math.min(90, Math.floor((now - kickoffMs) / 60000) + 1));
+                if (lastPhase !== 'live') {
+                    lastPhase = 'live';
+                }
+                if (callbacks && typeof callbacks.onLive === 'function') {
+                    callbacks.onLive(elapsedMin);
+                }
+                return;
+            }
+
+            if (lastPhase !== 'upcoming') {
+                lastPhase = 'upcoming';
+                if (callbacks && typeof callbacks.onUpcoming === 'function') {
+                    callbacks.onUpcoming();
                 }
             }
 
+            var distance = kickoffMs - now;
             var days = Math.floor(distance / (1000 * 60 * 60 * 24));
             var hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
             var minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
@@ -127,16 +136,28 @@
             if (secsEl) secsEl.textContent = (seconds < 10 ? '0' : '') + seconds;
         }
 
-        window.adfcSetCountdownTarget = function(sqlOrIsoDate) {
-            var parsed = new Date(String(sqlOrIsoDate).replace(' ', 'T'));
-            if (!isNaN(parsed.getTime())) {
-                matchTime = parsed.getTime();
-                isDynamicTarget = true;
-                updateTimer();
+        window.adfcSetCountdownTarget = function(kickoffStr, fullTimeStr, opts) {
+            if (!kickoffStr) {
+                kickoffMs = null;
+                fullTimeMs = null;
+                callbacks = null;
+                lastPhase = null;
+                return;
             }
+            var parsedStart = new Date(String(kickoffStr).indexOf('T') !== -1 ? kickoffStr : String(kickoffStr).replace(' ', 'T') + '+03:00');
+            if (isNaN(parsedStart.getTime())) return;
+            kickoffMs = parsedStart.getTime();
+            if (fullTimeStr) {
+                var parsedEnd = new Date(String(fullTimeStr).indexOf('T') !== -1 ? fullTimeStr : String(fullTimeStr).replace(' ', 'T') + '+03:00');
+                fullTimeMs = isNaN(parsedEnd.getTime()) ? (kickoffMs + 90 * 60 * 1000) : parsedEnd.getTime();
+            } else {
+                fullTimeMs = kickoffMs + 90 * 60 * 1000;
+            }
+            callbacks = opts || null;
+            lastPhase = null;
+            updateTimer();
         };
 
-        updateTimer();
         setInterval(updateTimer, 1000);
     }
     initMatchCountdown();

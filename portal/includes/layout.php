@@ -17,7 +17,7 @@ function render_portal_header(string $pageTitle, string $activeNav, PDO $pdo): v
         ],
         'Website Content' => [
             ['key' => 'news',      'label' => 'News & Updates',   'href' => 'news.php',      'icon' => 'fa-newspaper-o'],
-            ['key' => 'matches',   'label' => 'Matches & Calendar','href' => 'matches.php',  'icon' => 'fa-futbol-o'],
+            ['key' => 'matches',   'label' => 'Matches & Calendar','href' => 'matches.php',  'icon' => 'fa-futbol-o', 'badge' => $badges['awaiting_results']],
             ['key' => 'standings', 'label' => 'Adults Standings', 'href' => 'standings.php', 'icon' => 'fa-trophy'],
             ['key' => 'gallery',   'label' => 'Photo Gallery',    'href' => 'gallery.php',   'icon' => 'fa-picture-o'],
             ['key' => 'players',   'label' => 'Key Players',      'href' => 'players.php',   'icon' => 'fa-star'],

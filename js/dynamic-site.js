@@ -111,30 +111,71 @@
     apiGet('resource=home').then(function (res) {
       var data = res.data || {};
 
-      // A. Next Match Fixture Banner & Live Calendar Countdown
-      var homeCrest = document.getElementById('next-match-home-crest');
-      var homeName  = document.getElementById('next-match-home-name');
-      var oppCrest  = document.getElementById('next-match-opp-crest');
-      var oppName   = document.getElementById('next-match-opp-name');
+      // A. Next Match Fixture Banner & Automatic Live Lifecycle
+      var vsList     = document.getElementById('next-match-vs-list');
+      var emptyLeft  = document.getElementById('next-match-empty-left');
+      var countdown  = document.getElementById('countdown-1');
+      var liveBadge  = document.getElementById('next-match-live-badge');
+      var liveMinEl  = document.getElementById('next-match-live-min');
+      var headingEl  = document.getElementById('next-match-heading');
+      var emptyRight = document.getElementById('next-match-empty-right');
+      var homeCrest  = document.getElementById('next-match-home-crest');
+      var homeName   = document.getElementById('next-match-home-name');
+      var oppCrest   = document.getElementById('next-match-opp-crest');
+      var oppName    = document.getElementById('next-match-opp-name');
 
       if (data.next_match) {
         var nm = data.next_match;
+        if (vsList) vsList.style.display = '';
+        if (emptyLeft) emptyLeft.style.display = 'none';
+        if (emptyRight) emptyRight.style.display = 'none';
+
         if (homeCrest && nm.home_crest) homeCrest.src = nm.home_crest;
         if (homeName) homeName.textContent = nm.home_team || 'Arusha Dream FC';
         if (oppCrest && nm.opponent_crest) oppCrest.src = nm.opponent_crest;
-        if (oppName) oppName.textContent = nm.opponent || 'TBA';
+        if (oppName) oppName.textContent = nm.opponent || '';
         if (nextMeta) {
           nextMeta.textContent = (nm.venue || 'Arusha') + ' | ' + formatDateTime(nm.match_date) + (nm.category ? ' (' + nm.category + ')' : '');
         }
-        if (typeof window.adfcSetCountdownTarget === 'function' && nm.match_date) {
-          window.adfcSetCountdownTarget(nm.match_date);
+
+        var showLiveState = function (elapsedMin) {
+          if (headingEl) headingEl.textContent = 'Match In Progress';
+          if (countdown) countdown.style.display = 'none';
+          if (liveBadge) liveBadge.style.display = 'block';
+          if (liveMinEl && elapsedMin) liveMinEl.textContent = '• ' + elapsedMin + "'";
+        };
+        var showUpcomingState = function () {
+          if (headingEl) headingEl.textContent = 'Next Match Fixture';
+          if (liveBadge) liveBadge.style.display = 'none';
+          if (countdown) countdown.style.display = '';
+        };
+
+        if (nm.live_state === 'live') {
+          showLiveState(nm.elapsed_min);
+        } else {
+          showUpcomingState();
+        }
+
+        if (typeof window.adfcSetCountdownTarget === 'function') {
+          window.adfcSetCountdownTarget(nm.kickoff_iso || nm.match_date, nm.fulltime_iso || null, {
+            onUpcoming: showUpcomingState,
+            onLive: showLiveState,
+            onFullTime: function () {
+              // 90 minutes elapsed: re-fetch so finished match leaves upcoming calendar automatically
+              hydrateHome();
+            }
+          });
         }
       } else {
-        if (homeName) homeName.textContent = 'Arusha Dream FC';
-        if (oppName) oppName.textContent = 'TBA';
-        if (nextMeta) nextMeta.textContent = 'Next fixture to be announced on our calendar';
+        if (headingEl) headingEl.textContent = 'Next Match Fixture';
+        if (vsList) vsList.style.display = 'none';
+        if (emptyLeft) emptyLeft.style.display = 'block';
+        if (countdown) countdown.style.display = 'none';
+        if (liveBadge) liveBadge.style.display = 'none';
+        if (emptyRight) emptyRight.style.display = 'block';
+        if (nextMeta) nextMeta.textContent = 'Upcoming fixtures will appear here once scheduled on our calendar.';
         if (typeof window.adfcSetCountdownTarget === 'function') {
-          window.adfcSetCountdownTarget('2000-01-01 00:00:00');
+          window.adfcSetCountdownTarget(null);
         }
       }
 
@@ -142,6 +183,9 @@
       if (fixturesList && Array.isArray(data.fixtures)) {
         if (data.fixtures.length > 0) {
           fixturesList.innerHTML = data.fixtures.slice(0, 5).map(function (m) {
+            var liveTag = m.live_state === 'live'
+              ? ' <span style="background:#dc2626; color:#fff; padding:1px 6px; border-radius:3px; font-weight:700; font-size:10px;">LIVE NOW</span>'
+              : '';
             return (
               '<ul>' +
                 '<li>' +
@@ -155,12 +199,12 @@
                 '</li>' +
               '</ul>' +
               '<div style="text-align:center; font-size:11px; color:#64748b; margin:-6px 0 10px; border-bottom:1px solid #f1f5f9; padding-bottom:6px;">' +
-                esc(formatDateShort(m.match_date)) + ' • ' + esc(m.venue || 'Arusha') +
+                esc(formatDateShort(m.match_date)) + ' • ' + esc(m.venue || 'Arusha') + liveTag +
               '</div>'
             );
           }).join('');
         } else {
-          fixturesList.innerHTML = '<p style="text-align:center; padding:18px; color:#64748b; font-size:13px; margin:0;">No fixtures scheduled yet.</p>';
+          fixturesList.innerHTML = '<p style="text-align:center; padding:18px; color:#64748b; font-size:13px; margin:0;">No scheduled match at the moment.</p>';
         }
       }
 
@@ -332,9 +376,16 @@
       if (tbody) {
         if (matches.length > 0) {
           tbody.innerHTML = matches.map(function (m) {
-            var badgeStyle = m.status === 'upcoming'
-              ? 'background:#dcfce7; color:#166534; padding:3px 9px; border-radius:4px; font-weight:700; font-size:11.5px;'
-              : 'background:#e2e8f0; color:#334155; padding:3px 9px; border-radius:4px; font-weight:700; font-size:11.5px;';
+            var state = m.live_state || m.status;
+            var badgeStyle = 'background:#e2e8f0; color:#334155; padding:3px 9px; border-radius:4px; font-weight:700; font-size:11.5px;';
+            var badgeLabel = 'RESULT';
+            if (state === 'live') {
+              badgeStyle = 'background:#dc2626; color:#ffffff; padding:3px 9px; border-radius:4px; font-weight:700; font-size:11.5px;';
+              badgeLabel = '● LIVE NOW' + (m.elapsed_min ? ' (' + m.elapsed_min + "')" : '');
+            } else if (state === 'upcoming') {
+              badgeStyle = 'background:#dcfce7; color:#166534; padding:3px 9px; border-radius:4px; font-weight:700; font-size:11.5px;';
+              badgeLabel = 'UPCOMING';
+            }
             return (
               '<tr>' +
                 '<td><strong>' + esc(formatDateTime(m.match_date)) + '</strong></td>' +
@@ -342,23 +393,26 @@
                   (m.score ? ' <span style="color:#16a34a; font-weight:700;">(' + esc(m.score) + ')</span>' : '') + '</td>' +
                 '<td>' + esc(m.category || 'Friendly') + '</td>' +
                 '<td>' + esc(m.venue || 'Arusha') + '</td>' +
-                '<td><span style="' + badgeStyle + '">' + esc(m.status.toUpperCase()) + '</span></td>' +
+                '<td><span style="' + badgeStyle + '">' + esc(badgeLabel) + '</span></td>' +
               '</tr>'
             );
           }).join('');
         } else {
-          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:#64748b;">No match fixtures scheduled yet.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:#64748b;">No scheduled matches or published results yet.</td></tr>';
         }
       }
 
       if (cards) {
         if (matches.length > 0) {
           cards.innerHTML = matches.slice(0, 6).map(function (m) {
+            var state = m.live_state || m.status;
+            var cardTag = state === 'live' ? 'LIVE NOW' : (state === 'upcoming' ? 'Upcoming' : (m.score || 'Completed'));
+            var cardTagStyle = state === 'live' ? ' style="background:#dc2626; color:#fff;"' : '';
             return (
               '<div class="col-md-4 col-sm-6" style="margin-bottom:20px; display:flex;">' +
                 '<div class="equip-card" style="width:100%;">' +
                   '<div class="equip-img-wrap">' +
-                    '<span class="equip-status-badge">' + esc(m.status === 'upcoming' ? 'Upcoming' : (m.score || 'Completed')) + '</span>' +
+                    '<span class="equip-status-badge"' + cardTagStyle + '>' + esc(cardTag) + '</span>' +
                     '<img src="' + esc(m.image_url || 'images/client/match-live-action.jpg') + '" alt="' + esc(m.title) + '">' +
                   '</div>' +
                   '<div class="equip-card-body">' +
@@ -371,7 +425,7 @@
             );
           }).join('');
         } else {
-          cards.innerHTML = emptyStateBox('fa-futbol-o', 'No Match Showcases Yet', 'Fixtures created in the Admin Portal will appear here automatically.');
+          cards.innerHTML = emptyStateBox('fa-futbol-o', 'No Scheduled Matches Yet', 'Upcoming fixtures and published match results will appear here automatically.');
         }
       }
     }).catch(function () {});

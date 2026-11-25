@@ -165,18 +165,22 @@
                <div class="full">
                   <div class="matchs-vs">
                      <div class="vs-team">
-                        <div class="team-btw-match">
-                           <ul>
+                        <div class="team-btw-match" id="next-match-vs-box">
+                           <ul id="next-match-vs-list" style="display:none;">
                               <li>
                                  <img id="next-match-home-crest" src="images/client/logo-official.png" alt="Arusha Dream FC" style="max-height: 55px; vertical-align: middle;">
                                  <span id="next-match-home-name">Arusha Dream FC</span>
                               </li>
                               <li class="vs"><span>vs</span></li>
                               <li>
-                                 <img id="next-match-opp-crest" src="images/client/opponent-crest.svg" alt="Sakina Stars FC">
-                                 <span id="next-match-opp-name">Sakina Stars FC</span>
+                                 <img id="next-match-opp-crest" src="images/client/opponent-crest.svg" alt="Opponent">
+                                 <span id="next-match-opp-name"></span>
                               </li>
                            </ul>
+                           <div id="next-match-empty-left" style="text-align:center; color:#ffffff; padding:10px 16px;">
+                              <img src="images/client/logo-official.png" alt="Arusha Dream FC" style="max-height:54px; margin-bottom:8px;">
+                              <div style="font-size:18px; font-weight:700; letter-spacing:0.3px;">No Scheduled Match</div>
+                           </div>
                         </div>
                      </div>
                   </div>
@@ -187,14 +191,22 @@
             <div class="row">
                <div class="full">
                   <div class="right-match-time">
-                     <h2>Next Match Fixture</h2>
-                     <ul id="countdown-1" class="countdown">
+                     <h2 id="next-match-heading">Next Match Fixture</h2>
+                     <ul id="countdown-1" class="countdown" style="display:none;">
                         <li><span class="days">00 </span>Day </li>
                         <li><span class="hours">00 </span>Hours </li>
                         <li><span class="minutes">00 </span>Minutes </li>
                         <li><span class="seconds">00 </span>Seconds </li>
                      </ul>
-                     <span id="next-match-meta">Aga Khan Ground, Arusha | Adults League</span>
+                     <div id="next-match-live-badge" style="display:none; margin:16px 0 10px;">
+                        <span style="display:inline-flex; align-items:center; gap:8px; background:#dc2626; color:#ffffff; padding:10px 22px; font-size:17px; font-weight:800; letter-spacing:1px; text-transform:uppercase; border:2px solid #ffcb05;">
+                           <i class="fa fa-circle" style="font-size:11px; color:#ffcb05;"></i> LIVE NOW <span id="next-match-live-min" style="font-weight:600; font-size:14px; opacity:0.95;"></span>
+                        </span>
+                     </div>
+                     <div id="next-match-empty-right" style="color:#ffcb05; font-size:20px; font-weight:700; margin:16px 0 8px; letter-spacing:0.4px;">
+                        No Match Scheduled
+                     </div>
+                     <span id="next-match-meta">Upcoming fixtures will appear here once scheduled on our calendar.</span>
                   </div>
                </div>
             </div>
@@ -214,50 +226,7 @@
                   <aside id="sidebar" class="left-bar">
                      <div class="feature-matchs">
                         <div class="team-btw-match" id="home-fixtures-list">
-                           <ul>
-                              <li>
-                                 <img src="images/client/logo-official.png" alt="">
-                                 <span>Arusha Dream FC</span>
-                              </li>
-                              <li class="vs"><span>vs</span></li>
-                              <li>
-                                 <img src="images/client/opponent-crest.svg" alt="">
-                                 <span>Sakina Stars FC</span>
-                              </li>
-                           </ul>
-                           <ul>
-                              <li>
-                                 <img src="images/client/logo-official.png" alt="">
-                                 <span>ADFC U20</span>
-                              </li>
-                              <li class="vs"><span>vs</span></li>
-                              <li>
-                                 <img src="images/client/opponent-crest.svg" alt="">
-                                 <span>Meru United</span>
-                              </li>
-                           </ul>
-                           <ul>
-                              <li>
-                                 <img src="images/client/logo-official.png" alt="">
-                                 <span>ADFC Women</span>
-                              </li>
-                              <li class="vs"><span>vs</span></li>
-                              <li>
-                                 <img src="images/client/opponent-crest.svg" alt="">
-                                 <span>Northern Queens</span>
-                              </li>
-                           </ul>
-                           <ul>
-                              <li>
-                                 <img src="images/client/logo-official.png" alt="">
-                                 <span>Arusha Dream FC</span>
-                              </li>
-                              <li class="vs"><span>vs</span></li>
-                              <li>
-                                 <img src="images/client/opponent-crest.svg" alt="">
-                                 <span>Elerai United</span>
-                              </li>
-                           </ul>
+                           <p style="text-align:center; padding:18px; color:#64748b; font-size:13px; margin:0;">No scheduled match at the moment.</p>
                         </div>
                      </div>
                   </aside>

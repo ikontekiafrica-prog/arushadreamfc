@@ -10,6 +10,8 @@
 
 declare(strict_types=1);
 
+date_default_timezone_set('Africa/Dar_es_Salaam');
+
 define('ADFC_DB_HOST', getenv('ADFC_DB_HOST') ?: '127.0.0.1');
 define('ADFC_DB_PORT', getenv('ADFC_DB_PORT') ?: '3306');
 define('ADFC_DB_NAME', getenv('ADFC_DB_NAME') ?: 'arushadreamfc');
@@ -47,6 +49,7 @@ function getDB(): PDO
     ];
 
     $pdo = new PDO($dsn, ADFC_DB_USER, ADFC_DB_PASS, $options);
+    $pdo->exec("SET time_zone = '+03:00'");
     return $pdo;
 }
 

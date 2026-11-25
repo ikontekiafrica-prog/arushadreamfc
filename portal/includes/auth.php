@@ -192,15 +192,18 @@ function portal_img_src(?string $path): string
  */
 function get_portal_badges(PDO $pdo): array
 {
+    require_once __DIR__ . '/match_lifecycle.php';
     $badges = [
-        'registrations' => 0,
-        'messages'      => 0,
-        'pledges'       => 0,
+        'registrations'    => 0,
+        'messages'         => 0,
+        'pledges'          => 0,
+        'awaiting_results' => 0,
     ];
     try {
-        $badges['registrations'] = (int) $pdo->query("SELECT COUNT(*) FROM player_registrations WHERE status = 'new'")->fetchColumn();
-        $badges['messages']      = (int) $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn();
-        $badges['pledges']       = (int) $pdo->query("SELECT COUNT(*) FROM sponsor_pledges WHERE status = 'new'")->fetchColumn();
+        $badges['registrations']    = (int) $pdo->query("SELECT COUNT(*) FROM player_registrations WHERE status = 'new'")->fetchColumn();
+        $badges['messages']         = (int) $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn();
+        $badges['pledges']          = (int) $pdo->query("SELECT COUNT(*) FROM sponsor_pledges WHERE status = 'new'")->fetchColumn();
+        $badges['awaiting_results'] = count_awaiting_results($pdo);
     } catch (Throwable $e) {
         // Ignore if schema partially installed
     }

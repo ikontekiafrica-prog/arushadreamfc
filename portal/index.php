@@ -6,10 +6,12 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/match_lifecycle.php';
 require_once __DIR__ . '/includes/layout.php';
 
 require_auth();
 $pdo = getDB();
+sync_match_statuses($pdo);
 
 $stats = [
     'news'          => (int) $pdo->query('SELECT COUNT(*) FROM news_articles')->fetchColumn(),
@@ -25,7 +27,7 @@ $stats = [
 
 $recentRegs = $pdo->query('SELECT * FROM player_registrations ORDER BY created_at DESC LIMIT 6')->fetchAll();
 $recentMsgs = $pdo->query('SELECT * FROM contact_messages ORDER BY created_at DESC LIMIT 6')->fetchAll();
-$upcomingMatches = $pdo->query("SELECT * FROM matches WHERE status = 'upcoming' ORDER BY match_date ASC LIMIT 4")->fetchAll();
+$upcomingMatches = $pdo->query("SELECT * FROM matches WHERE status != 'cancelled' AND DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW() ORDER BY match_date ASC LIMIT 4")->fetchAll();
 
 render_portal_header('Dashboard Overview', 'dashboard', $pdo);
 ?>
