@@ -86,20 +86,20 @@
                <div class="gallery-stats-strip">
                   <div class="row">
                      <div class="col-sm-3 col-xs-6 gallery-stat-item">
-                        <div class="gallery-stat-num">65+</div>
+                        <div class="gallery-stat-num" data-setting="enrolled_players_count">65+</div>
                         <div class="gallery-stat-label">Active Youth Players</div>
                      </div>
                      <div class="col-sm-3 col-xs-6 gallery-stat-item">
-                        <div class="gallery-stat-num">7</div>
+                        <div class="gallery-stat-num" data-setting="age_categories_count">7</div>
                         <div class="gallery-stat-label">Age Categories (U6-U20)</div>
                      </div>
                      <div class="col-sm-3 col-xs-6 gallery-stat-item">
-                        <div class="gallery-stat-num">100%</div>
-                        <div class="gallery-stat-label">Free Training & Gear</div>
+                        <div class="gallery-stat-num">4+</div>
+                        <div class="gallery-stat-label">Regions Represented</div>
                      </div>
                      <div class="col-sm-3 col-xs-6 gallery-stat-item">
-                        <div class="gallery-stat-num">0 TZS</div>
-                        <div class="gallery-stat-label">Fees Charged to Kids</div>
+                        <div class="gallery-stat-num">Boys &amp; Girls</div>
+                        <div class="gallery-stat-label">Inclusive Squads</div>
                      </div>
                   </div>
                </div>
@@ -121,7 +121,7 @@
          </div>
 
          <!-- Gallery Grid Items -->
-         <div class="row gallery-grid">
+         <div class="row gallery-grid" id="dynamic-gallery-grid">
             
             <!-- Item 1: Full Academy Stadium Lineup -->
             <div class="col-md-4 col-sm-6 col-xs-12 gallery-col cat-elite">
@@ -198,15 +198,15 @@
                </div>
             </div>
 
-            <!-- Item 6: Free Kit & Gear Distribution -->
+            <!-- Item 6: Official Kit & Gear Distribution -->
             <div class="col-md-4 col-sm-6 col-xs-12 gallery-col cat-community">
                <div class="gallery-card">
-                  <img class="gallery-card-img" src="images/client/sponsorship-kit-presentation.jpg" alt="Free Kit and Gear Distribution">
-                  <a href="images/client/sponsorship-kit-presentation.jpg" data-rel="prettyPhoto[gal]" title="100% Free Gear Distribution: Providing uniforms, balls, and equipment with zero cost to families">
+                  <img class="gallery-card-img" src="images/client/sponsorship-kit-presentation.jpg" alt="Official Kit and Gear Distribution">
+                  <a href="images/client/sponsorship-kit-presentation.jpg" data-rel="prettyPhoto[gal]" title="Official Kit Distribution: Equipping squads with match uniforms, footballs, and training gear">
                      <div class="gallery-card-overlay">
-                        <span class="gallery-badge">Charity & Welfare</span>
-                        <h4 class="gallery-card-title">100% Free Kit Distribution</h4>
-                        <p class="gallery-card-desc">Eliminating financial barriers so every child can play</p>
+                        <span class="gallery-badge">Community &amp; Welfare</span>
+                        <h4 class="gallery-card-title">Official Kit Distribution</h4>
+                        <p class="gallery-card-desc">Equipping players with match jerseys, boots, and gear</p>
                         <span class="gallery-zoom-icon"><i class="fa fa-search-plus"></i></span>
                      </div>
                   </a>
@@ -543,6 +543,7 @@
    <script src="js/all.js"></script>
    <!-- ALL PLUGINS -->
    <script src="js/custom.js"></script>
+   <script src="js/dynamic-site.js"></script>
    <!-- Interactive Gallery Filtering & Lightbox Init -->
    <script>
       $(document).ready(function() {

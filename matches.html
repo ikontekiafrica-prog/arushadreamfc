@@ -113,7 +113,7 @@
          </div>
 
          <!-- Additional Friendly Match Showcase -->
-         <div class="row">
+         <div class="row" id="dynamic-matches-cards" style="display: flex; flex-wrap: wrap;">
             <div class="col-md-4 col-sm-6" style="margin-bottom: 20px;">
                <div class="equip-card">
                   <div class="equip-img-wrap">
@@ -151,6 +151,47 @@
       </div>
    </section>
 
+   <!-- SECTION 1B: LIVE FIXTURES SCHEDULE (SYNCED WITH PORTAL CALENDAR) -->
+   <section id="live-fixtures" class="contant main-heading" style="padding: 45px 0; background: #ffffff; border-top: 1px solid #e2e8f0;">
+      <div class="container">
+         <div class="row">
+            <div class="col-md-12 text-center" style="margin-bottom: 25px;">
+               <span class="program-badge primary" style="font-size: 12.5px; padding: 6px 14px;"><i class="fa fa-clock-o"></i> Live Match Calendar</span>
+               <h2 style="margin-top: 10px;">Upcoming &amp; Recent Match Fixtures</h2>
+               <p style="max-width: 760px; margin: 10px auto 0; color: #475569; font-size: 14.5px;">
+                  Automatically updated from the Arusha Dream FC Calendar. The earliest upcoming fixture also powers our homepage Next Match countdown.
+               </p>
+            </div>
+         </div>
+         <div class="row">
+            <div class="col-md-12">
+               <div class="table-responsive">
+                  <table class="table table-bordered table-striped" style="background: #ffffff; font-size: 13.5px;">
+                     <thead style="background: #0f172a; color: #ffffff;">
+                        <tr>
+                           <th>Date &amp; Kickoff</th>
+                           <th>Fixture &amp; Result</th>
+                           <th>Competition / Squad</th>
+                           <th>Venue</th>
+                           <th>Status</th>
+                        </tr>
+                     </thead>
+                     <tbody id="dynamic-matches-tbody">
+                        <tr>
+                           <td><strong>28 Nov 2026 • 16:00</strong></td>
+                           <td><strong>Arusha Dream FC</strong> vs <strong>Sakina Stars FC</strong></td>
+                           <td>Adults League</td>
+                           <td>Aga Khan Ground, Arusha</td>
+                           <td><span style="background:#dcfce7; color:#166534; padding:3px 9px; border-radius:4px; font-weight:700; font-size:11.5px;">UPCOMING</span></td>
+                        </tr>
+                     </tbody>
+                  </table>
+               </div>
+            </div>
+         </div>
+      </div>
+   </section>
+
    <!-- SECTION 2: CALENDAR OF THE CENTRE -->
    <section id="calendar" class="contant main-heading" style="padding: 60px 0; background: #f8fafc; border-top: 1px solid #e2e8f0;">
       <div class="container">
@@ -181,11 +222,11 @@
                            <td><strong>Jan – Mar (Q1)</strong></td>
                            <td>Pre-Season Fitness, Player Registration &amp; Grassroots Talent Drive</td>
                            <td>Ages 5–15 &amp; Under-20</td>
-                           <td>Sakina &amp; Elerai Grounds, Arusha (100% Free Intake)</td>
+                           <td>Sakina &amp; Elerai Grounds, Arusha (Open Intake)</td>
                         </tr>
                         <tr>
                            <td><strong>Apr – Jun (Q2)</strong></td>
-                           <td>Mid-Year Youth League, Friendly Matches &amp; Girls' Football Showcase</td>
+                           <td>Mid-Year Adults League, Friendly Matches &amp; Girls' Football Showcase</td>
                            <td>U8, U11, U13, U15, U17, U20 &amp; Women</td>
                            <td>Aga Khan Ground &amp; Sheikh Amri Abeid Stadium</td>
                         </tr>
@@ -237,9 +278,9 @@
          <div class="row">
             <div class="col-md-4 col-sm-6">
                <div class="bench-role-card">
-                  <h4><i class="fa fa-user-plus" style="color:#16a34a;"></i> Free Youth Player Trials</h4>
-                  <p>Open year-round for boys and girls aged 5 to Under-20 with zero joining fees, zero kit fees, and free coaching.</p>
-                  <a href="join.html" class="btn btn-xs btn-submit-green" style="margin-top:12px;">Enroll Free Now</a>
+                  <h4><i class="fa fa-user-plus" style="color:#16a34a;"></i> Youth Player Trials</h4>
+                  <p>Open year-round for boys and girls aged 5 to Under-20 with structured coaching, age-group squads, and match exposure.</p>
+                  <a href="join.html" class="btn btn-xs btn-submit-green" style="margin-top:12px;">Join Free</a>
                </div>
             </div>
             <div class="col-md-4 col-sm-6">
@@ -265,6 +306,7 @@
 
    <script src="js/all.js"></script>
    <script src="js/custom.js"></script>
+   <script src="js/dynamic-site.js"></script>
    <script>
       $(document).ready(function() {
          if ($.fn.prettyPhoto) {

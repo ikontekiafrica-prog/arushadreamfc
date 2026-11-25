@@ -75,16 +75,17 @@
 
     /* ==============================================
      MATCH FIXTURE REAL-TIME COUNTDOWN -->
+     Automatically synced with dynamic calendar via window.adfcSetCountdownTarget()
      =============================================== */
     function initMatchCountdown() {
         var el = document.getElementById('countdown-1');
         if (!el) return;
 
-        // Calculate next upcoming Saturday at 16:00 (East Africa Time, UTC+3)
-        function getNextMatchDate() {
+        // Fallback: next upcoming Saturday at 16:00 if no dynamic calendar match loaded
+        function getDefaultNextMatchDate() {
             var now = new Date();
             var target = new Date(now);
-            var day = target.getDay(); // 0 is Sunday, 6 is Saturday
+            var day = target.getDay();
             var daysUntilSaturday = (6 - day + 7) % 7;
             if (daysUntilSaturday === 0 && target.getHours() >= 16) {
                 daysUntilSaturday = 7;
@@ -94,15 +95,20 @@
             return target.getTime();
         }
 
-        var matchTime = getNextMatchDate();
+        var matchTime = getDefaultNextMatchDate();
+        var isDynamicTarget = false;
 
         function updateTimer() {
             var now = new Date().getTime();
             var distance = matchTime - now;
 
             if (distance < 0) {
-                matchTime = getNextMatchDate();
-                distance = matchTime - now;
+                if (isDynamicTarget) {
+                    distance = 0;
+                } else {
+                    matchTime = getDefaultNextMatchDate();
+                    distance = matchTime - now;
+                }
             }
 
             var days = Math.floor(distance / (1000 * 60 * 60 * 24));
@@ -121,6 +127,15 @@
             if (secsEl) secsEl.textContent = (seconds < 10 ? '0' : '') + seconds;
         }
 
+        window.adfcSetCountdownTarget = function(sqlOrIsoDate) {
+            var parsed = new Date(String(sqlOrIsoDate).replace(' ', 'T'));
+            if (!isNaN(parsed.getTime())) {
+                matchTime = parsed.getTime();
+                isDynamicTarget = true;
+                updateTimer();
+            }
+        };
+
         updateTimer();
         setInterval(updateTimer, 1000);
     }
@@ -128,8 +143,22 @@
 
     /* ==============================================
      UNIFIED FORM HANDLERS (Contact, Join, Support) -->
-     Works seamlessly on Static Hosting (GitHub Pages) with WhatsApp Direct
+     Persists to PHP/MySQL Admin Portal (portal/api/submit.php) when hosted on PHP
+     and always provides instant WhatsApp Direct fallback.
      =============================================== */
+    function postToPortalApi(payload) {
+        if (window.location.protocol.indexOf('http') !== 0 || typeof fetch !== 'function') {
+            return;
+        }
+        fetch('portal/api/submit.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        }).catch(function() {
+            // Static host fallback: silently ignore if PHP endpoint is unavailable
+        });
+    }
+
     jQuery(document).ready(function($) {
         // 1. General Contact Form
         $('#contactform').on('submit', function(e) {
@@ -138,7 +167,17 @@
             var name = $('#name').val() || $('#first_name').val() || 'Friend';
             var email = $('#email').val() || '';
             var phone = $('#phone').val() || '';
+            var location = $('#address').val() || '';
             var msg = $('#message').val() || $('#comments').val() || '';
+
+            postToPortalApi({
+                action: 'contact',
+                name: name,
+                email: email,
+                phone: phone,
+                location: location,
+                message: msg
+            });
 
             var responseBox = $('#contact_form_responce');
             var whatsappText = encodeURIComponent('Hello Arusha Dream FC! My name is ' + name + ' (' + phone + ', ' + email + '). ' + msg);
@@ -169,7 +208,21 @@
             var school = $('#player_school').val();
             var notes = $('#player_notes').val();
 
-            var text = 'ADFC 100% FREE REGISTRATION ENROLLMENT (NO JOINING FEE):\n' +
+            postToPortalApi({
+                action: 'join',
+                player_name: playerName,
+                dob_or_age: dob,
+                gender: gender,
+                age_category: category,
+                preferred_position: position,
+                school_grade: school,
+                parent_name: parentName,
+                parent_phone: parentPhone,
+                location: location,
+                medical_notes: notes
+            });
+
+            var text = 'ADFC PLAYER REGISTRATION ENROLLMENT:\n' +
                 '• Player: ' + playerName + ' (' + gender + ', DOB: ' + dob + ')\n' +
                 '• Age Category: ' + category + '\n' +
                 '• Preferred Position: ' + position + '\n' +
@@ -182,8 +235,8 @@
 
             $('#join_form_response').html(
                 '<div class="alert alert-success" style="margin-top:20px; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:20px;">' +
-                '<h4><i class="fa fa-check-circle"></i> Free Registration Details Submitted!</h4>' +
-                '<p>Thank you for enrolling <strong>' + playerName + '</strong> with Arusha Dream FC. As a 100% charity centre, there is <strong>no joining fee</strong>; training, kits, and equipment are completely free.</p>' +
+                '<h4><i class="fa fa-check-circle"></i> Registration Details Submitted!</h4>' +
+                '<p>Thank you for registering <strong>' + playerName + '</strong> with Arusha Dream Football Centre.</p>' +
                 '<p>Click below to notify Team Manager Engineer Matokeo Owden via WhatsApp to confirm the next training schedule:</p>' +
                 '<a href="' + waUrl + '" target="_blank" class="btn-whatsapp-direct"><i class="fa fa-whatsapp"></i> Confirm Registration via WhatsApp</a>' +
                 '</div>'
@@ -200,6 +253,15 @@
             var sponsorPhone = $('#sponsor_phone').val();
             var sponsorTier = $('#sponsor_tier').val();
             var sponsorMsg = $('#sponsor_message').val();
+
+            postToPortalApi({
+                action: 'sponsor',
+                sponsor_name: sponsorName,
+                email: sponsorEmail,
+                phone: sponsorPhone,
+                tier: sponsorTier,
+                message: sponsorMsg
+            });
 
             var text = 'ADFC SPONSORSHIP / DONATION PLEDGE:\n' +
                 '• Sponsor/Partner: ' + sponsorName + ' (' + sponsorPhone + ', ' + sponsorEmail + ')\n' +
@@ -461,7 +523,7 @@ var ADFC_SEARCH_INDEX = [
     { title: "Individual Key Players & Highlight Videos", url: "players.html", snippet: "Key player profiles and match video highlights for Under-20 (17-20 years), 5 to 15 years, and Girls' & Women's squads." },
     { title: "Sponsors: Tribute Tanzania Limited & Support Us", url: "sponsors.html", snippet: "Sponsored supported so far: Tribute Tanzania Limited (90+ footballs, 70+ pairs shoes, 21 mannequins, 120 bibs, 45+ hurdles) and M-Pesa donations." },
     { title: "Donate via M-Pesa & Tigo Pesa", url: "sponsors.html#channels", snippet: "Mobile money donation details: M-Pesa +255 752 553 876 (Eng. Matokeo Owden) & Tigo Pesa +255 655 424 590 (Dennis Zacharia Shemtoi)." },
-    { title: "Join Free - Player Registration & Trials", url: "join.html", snippet: "100% free enrollment for boys & girls aged 5 to U20 across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania." },
+    { title: "Join Free - Player Registration & Trials", url: "join.html", snippet: "Player enrollment portal for boys, girls, and youth aged 5 to U20 across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania." },
     { title: "Safeguarding & Child Protection Policy", url: "safeguarding.html", snippet: "Zero tolerance for abuse, safe travel, coach standards, and child welfare protection." },
     { title: "Technical Bench, Coaches, Staff & Volunteers", url: "team.html", snippet: "President Dennis Zacharia Shemtoi, CEO Eng. Matokeo Owden, Technical Director Fikiri Elias Mahiza, Coaches Abdul Razack Amir, Musa Hussein Mrisho, and Volunteers." },
     { title: "Latest News & Bulletins", url: "news.html", snippet: "Updates on enrolled players, tournament results, friendly matches, and education mentorship." },

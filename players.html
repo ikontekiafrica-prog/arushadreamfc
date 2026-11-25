@@ -82,7 +82,7 @@
             </div>
          </div>
 
-         <div class="row player-grid" style="display: flex; flex-wrap: wrap;">
+         <div class="row player-grid" id="dynamic-players-u20" style="display: flex; flex-wrap: wrap;">
             <!-- U20 Player 1 -->
             <div class="col-md-4 col-sm-6 player-item" data-cat="u20" style="display: flex;">
                <div class="player-profile-card" style="width: 100%;">
@@ -159,7 +159,7 @@
             </div>
          </div>
 
-         <div class="row player-grid" style="display: flex; flex-wrap: wrap;">
+         <div class="row player-grid" id="dynamic-players-u5-15" style="display: flex; flex-wrap: wrap;">
             <!-- 5-15 Player 1 -->
             <div class="col-md-4 col-sm-6 player-item" data-cat="u5-15" style="display: flex;">
                <div class="player-profile-card" style="width: 100%; border-top-color: #ffcb05;">
@@ -282,6 +282,7 @@
             <h5 id="pvmSub" style="font-weight:700; color:#0f172a; margin:0 0 8px 0;"></h5>
             <p style="font-size:13.5px; color:#475569; line-height:1.65;">Full match footage and individual player highlight clips are managed by our Technical Director (<strong>Fikiri Elias Mahiza</strong>), CEO (<strong>Eng. Matokeo Owden</strong>), and Game Analyser desk. Contact us directly on WhatsApp or visit our YouTube channel to receive the player's latest match clip and evaluation sheet.</p>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:15px;">
+               <a id="pvmVideoLink" href="#" target="_blank" rel="noopener" class="btn-submit-green" style="display:none; padding:10px 18px; text-decoration:none; color:#fff; font-weight:700; background:#0f172a;"><i class="fa fa-play-circle"></i> Open Full Video</a>
                <a id="pvmWa" href="https://wa.me/255752553876" target="_blank" class="btn-submit-green" style="padding:10px 18px; text-decoration:none; color:#fff; font-weight:700;"><i class="fa fa-whatsapp"></i> Request Video on WhatsApp</a>
                <a href="equipment.html#required" class="btn-submit-orange" style="padding:10px 18px; text-decoration:none; color:#fff; font-weight:700;"><i class="fa fa-video-camera"></i> Sponsor Veo Match Camera</a>
             </div>
@@ -294,6 +295,7 @@
 
    <script src="js/all.js"></script>
    <script src="js/custom.js"></script>
+   <script src="js/dynamic-site.js"></script>
    <script>
       document.querySelectorAll('[data-player-filter]').forEach(function(btn) {
          btn.addEventListener('click', function() {
@@ -310,10 +312,19 @@
          });
       });
 
-      function openPlayerVideoModal(title, sub, img) {
+      function openPlayerVideoModal(title, sub, img, videoUrl) {
          document.getElementById('pvmTitle').textContent = title;
          document.getElementById('pvmSub').innerHTML = sub;
          document.getElementById('pvmImg').src = img;
+         var vidBtn = document.getElementById('pvmVideoLink');
+         if (vidBtn) {
+            if (videoUrl) {
+               vidBtn.href = videoUrl;
+               vidBtn.style.display = 'inline-block';
+            } else {
+               vidBtn.style.display = 'none';
+            }
+         }
          document.getElementById('pvmWa').href = 'https://wa.me/255752553876?text=' + encodeURIComponent('Hello Eng. Matokeo, I would like to request the highlight video and scouting profile for ' + title + ' at Arusha Dream FC.');
          document.getElementById('playerVideoModal').style.display = 'flex';
       }

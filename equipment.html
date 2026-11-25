@@ -57,12 +57,12 @@
                <span class="program-badge primary" style="font-size: 12.5px; padding: 6px 14px;"><i class="fa fa-check-circle"></i> Inventory &amp; Assets</span>
                <h2 style="margin-top: 10px;">Tools and Equipments Owned to Date</h2>
                <p style="max-width: 820px; margin: 12px auto 0 auto; color: #475569; font-size: 15px;">
-                  Because Arusha Dream Football Centre is a 100% free charitable academy empowering young talents across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania, every ball, boot, bib, and cone is provided free to players. Most of our current equipment was generously donated by <strong>Tribute Tanzania Limited</strong>.
+                  Empowering players across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania requires reliable balls, boots, bibs, and training tools. Much of our current inventory has been generously supplied by <strong>Tribute Tanzania Limited</strong>.
                </p>
             </div>
          </div>
 
-         <div class="row" style="display: flex; flex-wrap: wrap;">
+         <div class="row" id="dynamic-equipment-owned" style="display: flex; flex-wrap: wrap;">
             <!-- Item 1: Footballs -->
             <div class="col-md-4 col-sm-6" style="display: flex;">
                <div class="equip-card" style="width: 100%;">
@@ -169,7 +169,7 @@
             </div>
          </div>
 
-         <div class="row" style="display: flex; flex-wrap: wrap;">
+         <div class="row" id="dynamic-equipment-required" style="display: flex; flex-wrap: wrap;">
             <!-- Required 1: Veo Sports Camera -->
             <div class="col-md-4 col-sm-6" style="display: flex;">
                <div class="equip-card required-card" style="width: 100%;">
@@ -287,12 +287,12 @@
                <span class="program-badge primary" style="font-size: 12.5px; padding: 6px 14px;"><i class="fa fa-tags"></i> Official Academy Identity</span>
                <h2 style="margin-top: 10px;">Travelling Uniforms &amp; Matchday Kits</h2>
                <p style="max-width: 800px; margin: 12px auto 0 auto; color: #475569; font-size: 15px;">
-                  Every registered player receives match kits and travelling tracksuits completely free of charge. Unified travelling uniforms build team pride, discipline, and professionalism during regional tournaments and friendly matches.
+                  Registered squads represent the Centre in unified match kits and travelling tracksuits, building team pride, discipline, and professionalism during regional tournaments and friendly matches.
                </p>
             </div>
          </div>
 
-         <div class="row">
+         <div class="row" id="dynamic-equipment-uniforms">
             <div class="col-md-4 col-sm-6" style="margin-bottom: 25px;">
                <div class="equip-card">
                   <div class="equip-img-wrap">
@@ -338,6 +338,7 @@
 
    <script src="js/all.js"></script>
    <script src="js/custom.js"></script>
+   <script src="js/dynamic-site.js"></script>
    <script>
       $(document).ready(function() {
          if ($.fn.prettyPhoto) {
