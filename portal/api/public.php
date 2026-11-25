@@ -49,12 +49,6 @@ try {
         $m = $db->query(
             "SELECT * FROM matches WHERE status = 'upcoming' AND match_date >= NOW() ORDER BY match_date ASC LIMIT 1"
         )->fetch();
-        if (!$m) {
-            // Fallback to earliest upcoming match regardless of clock drift
-            $m = $db->query(
-                "SELECT * FROM matches WHERE status = 'upcoming' ORDER BY match_date ASC LIMIT 1"
-            )->fetch();
-        }
         return $m ?: null;
     };
 
@@ -73,19 +67,10 @@ try {
             $upcoming  = $pdo->query(
                 "SELECT id, title, home_team, opponent, home_crest, opponent_crest, match_date, venue, category, score, status
                  FROM matches
-                 WHERE status = 'upcoming'
+                 WHERE status = 'upcoming' AND match_date >= NOW()
                  ORDER BY match_date ASC
                  LIMIT 6"
             )->fetchAll();
-            if (!$upcoming) {
-                $upcoming = $pdo->query(
-                    "SELECT id, title, home_team, opponent, home_crest, opponent_crest, match_date, venue, category, score, status
-                     FROM matches
-                     WHERE status != 'cancelled'
-                     ORDER BY match_date DESC
-                     LIMIT 5"
-                )->fetchAll();
-            }
             $news = $pdo->query(
                 'SELECT id, title, slug, category, summary, image_url, published_date
                  FROM news_articles
