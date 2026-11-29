@@ -1,0 +1,64 @@
+{
+  "id": "/portal/",
+  "name": "Arusha Dream FC Portal",
+  "short_name": "ADFC Portal",
+  "description": "Mobile management app for Arusha Dream Football Centre — manage matches, live scores, standings, player applications, news, and gallery.",
+  "start_url": "./index.php?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["sports", "productivity"],
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Matches & Scores",
+      "short_name": "Matches",
+      "description": "Schedule matches and update full-time results",
+      "url": "./matches.php",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Player Applications",
+      "short_name": "Applications",
+      "description": "Review pending applications and official PDFs",
+      "url": "./registrations.php",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "League Standings",
+      "short_name": "Standings",
+      "description": "Update age-group league tables",
+      "url": "./standings.php",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "News & Updates",
+      "short_name": "News",
+      "description": "Publish club news and bulletins",
+      "url": "./news.php",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

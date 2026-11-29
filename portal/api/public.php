@@ -45,10 +45,13 @@ if ($resource === 'applicant_status') {
 
 try {
     $pdo = getDB();
-    sync_match_statuses($pdo);
+
+    // Only sync match lifecycle on resources that actually read matches (zero write overhead on static reads)
+    if (in_array($resource, ['home', 'next_match', 'matches', 'calendar', 'summary'], true)) {
+        sync_match_statuses($pdo);
+    }
 
     $getNextMatch = static function (PDO $db): ?array {
-        // Earliest active (LIVE NOW or upcoming) match whose 90-minute window has not finished
         $m = $db->query(
             "SELECT * FROM matches
              WHERE status != 'cancelled'
@@ -59,25 +62,60 @@ try {
         return $m ? decorate_match_row($m) : null;
     };
 
-    $getStandings = static function (PDO $db): array {
-        return $db->query(
-            'SELECT id, team_name, crest_url, played, won, drawn, lost, goals_for, goals_against, points, is_adfc,
-                    (CAST(goals_for AS SIGNED) - CAST(goals_against AS SIGNED)) AS gd
-             FROM adults_league_standings
-             ORDER BY points DESC, gd DESC, goals_for DESC, sort_order ASC, id ASC'
-        )->fetchAll();
+    $getMatchdayFixtures = static function (PDO $db, ?array $primaryMatch): array {
+        if (!$primaryMatch) {
+            return [];
+        }
+        $targetDate = substr((string) $primaryMatch['match_date'], 0, 10);
+        $stmt = $db->prepare(
+            "SELECT * FROM matches
+             WHERE status != 'cancelled'
+               AND DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW()
+               AND (DATE(match_date) = :dt OR NOW() >= match_date)
+             ORDER BY match_date ASC, id ASC"
+        );
+        $stmt->execute([':dt' => $targetDate]);
+        return array_map('decorate_match_row', $stmt->fetchAll());
+    };
+
+    $getStandingsBoards = static function (PDO $db): array {
+        $sql = 'SELECT id, group_name, team_name, crest_url, played, won, drawn, lost, goals_for, goals_against, points, is_adfc,
+                       (CAST(goals_for AS SIGNED) - CAST(goals_against AS SIGNED)) AS gd
+                FROM adults_league_standings
+                ORDER BY points DESC, gd DESC, goals_for DESC, sort_order ASC, id ASC';
+        try {
+            $rows = $db->query($sql)->fetchAll();
+        } catch (Throwable $e) {
+            ensure_standings_groups_schema($db);
+            $rows = $db->query($sql)->fetchAll();
+        }
+
+        $grouped = [];
+        foreach (adfc_squad_groups() as $gName => $gLabel) {
+            $grouped[$gName] = [
+                'group'       => $gName,
+                'short_label' => $gLabel,
+                'rows'        => [],
+            ];
+        }
+        foreach ($rows as $r) {
+            $g = isset($grouped[$r['group_name']]) ? $r['group_name'] : '20+Above';
+            $grouped[$g]['rows'][] = $r;
+        }
+        return array_values($grouped);
     };
 
     switch ($resource) {
         case 'home':
             $nextMatch = $getNextMatch($pdo);
+            $matchdayFixtures = $getMatchdayFixtures($pdo, $nextMatch);
             $upcomingRaw = $pdo->query(
                 "SELECT id, title, home_team, opponent, home_crest, opponent_crest, match_date, venue, category, score, status
                  FROM matches
                  WHERE status != 'cancelled'
                    AND DATE_ADD(match_date, INTERVAL 90 MINUTE) > NOW()
                  ORDER BY match_date ASC
-                 LIMIT 6"
+                 LIMIT 8"
             )->fetchAll();
             $upcoming = array_map('decorate_match_row', $upcomingRaw);
             $news = $pdo->query(
@@ -87,29 +125,44 @@ try {
                  ORDER BY published_date DESC, id DESC
                  LIMIT 3'
             )->fetchAll();
-            $standings = $getStandings($pdo);
+            $standingsBoards = $getStandingsBoards($pdo);
             $team = $pdo->query(
                 'SELECT id, full_name, role_title, section, bio, phone, photo_url
                  FROM team_staff
                  WHERE is_active = 1
-                 ORDER BY sort_order ASC, id ASC
-                 LIMIT 5'
+                 ORDER BY sort_order ASC, id ASC'
             )->fetchAll();
+            $resultsRaw = $pdo->query(
+                "SELECT id, title, home_team, opponent, home_crest, opponent_crest, match_date, venue, category, score, caption, image_url, status
+                 FROM matches
+                 WHERE status != 'cancelled'
+                   AND NOW() >= DATE_ADD(match_date, INTERVAL 90 MINUTE)
+                   AND TRIM(COALESCE(score, '')) != ''
+                 ORDER BY match_date DESC
+                 LIMIT 3"
+            )->fetchAll();
+            $results = array_map('decorate_match_row', $resultsRaw);
             $data = [
-                'next_match' => $nextMatch,
-                'fixtures'   => $upcoming,
-                'standings'  => $standings,
-                'news'       => $news,
-                'team'       => $team,
+                'next_match'        => $nextMatch,
+                'matchday_fixtures' => $matchdayFixtures,
+                'fixtures'          => $upcoming,
+                'results'           => $results,
+                'standings_boards'  => $standingsBoards,
+                'news'              => $news,
+                'team'              => $team,
             ];
             break;
 
         case 'next_match':
-            $data = $getNextMatch($pdo);
+            $nextMatch = $getNextMatch($pdo);
+            $data = [
+                'primary'  => $nextMatch,
+                'matchday' => $getMatchdayFixtures($pdo, $nextMatch),
+            ];
             break;
 
         case 'standings':
-            $data = $getStandings($pdo);
+            $data = $getStandingsBoards($pdo);
             break;
 
         case 'news':
@@ -142,21 +195,12 @@ try {
             }
             break;
 
-        case 'players':
-            $cat = trim($_GET['category'] ?? '');
-            if (in_array($cat, ['u20', 'u5-15', 'women'], true)) {
-                $stmt = $pdo->prepare(
-                    'SELECT id, full_name, jersey_number, category, position, preferred_foot, strengths, bio, photo_url, video_url, is_featured
-                     FROM players WHERE category = :cat ORDER BY is_featured DESC, id DESC'
-                );
-                $stmt->execute([':cat' => $cat]);
-                $data = $stmt->fetchAll();
-            } else {
-                $data = $pdo->query(
-                    'SELECT id, full_name, jersey_number, category, position, preferred_foot, strengths, bio, photo_url, video_url, is_featured
-                     FROM players ORDER BY is_featured DESC, id DESC'
-                )->fetchAll();
-            }
+        case 'calendar':
+            $data = [
+                'today'          => date('Y-m-d'),
+                'retention_days' => 14,
+                'items'          => get_unified_calendar_items($pdo, true),
+            ];
             break;
 
         case 'matches':
@@ -255,7 +299,6 @@ try {
                     'matches'   => (int) $pdo->query("SELECT COUNT(*) FROM matches WHERE status != 'cancelled'")->fetchColumn(),
                     'standings' => (int) $pdo->query('SELECT COUNT(*) FROM adults_league_standings')->fetchColumn(),
                     'gallery'   => (int) $pdo->query('SELECT COUNT(*) FROM gallery_items WHERE is_visible = 1')->fetchColumn(),
-                    'players'   => (int) $pdo->query('SELECT COUNT(*) FROM players')->fetchColumn(),
                     'sponsors'  => (int) $pdo->query('SELECT COUNT(*) FROM sponsors WHERE is_active = 1')->fetchColumn(),
                     'equipment' => (int) $pdo->query('SELECT COUNT(*) FROM equipment_items')->fetchColumn(),
                     'team'      => (int) $pdo->query('SELECT COUNT(*) FROM team_staff WHERE is_active = 1')->fetchColumn(),

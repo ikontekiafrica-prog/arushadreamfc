@@ -1,16 +1,21 @@
 <?php
 /**
- * Arusha Dream Football Centre - Adults League Standings Manager
- * (Replaces Youth League Standings on the homepage)
+ * Arusha Dream Football Centre - League Standings Manager (8 Official Age Group Boards)
+ *
+ * Boards (Boys & Girls): Under 5, Under 7, Under 9, Under 11, Under 13, Under 15, Under 17, 20+Above
  */
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/match_lifecycle.php';
 require_once __DIR__ . '/includes/layout.php';
 
 require_auth();
 $pdo = getDB();
+ensure_standings_groups_schema($pdo);
+
+$squadGroups = adfc_squad_groups();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
@@ -18,13 +23,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'delete') {
+            $delId = (int) ($_POST['id'] ?? 0);
+            $oldStmt = $pdo->prepare('SELECT crest_url FROM adults_league_standings WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $delId]);
+            $oldCrest = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare('DELETE FROM adults_league_standings WHERE id = :id');
-            $stmt->execute([':id' => (int) ($_POST['id'] ?? 0)]);
-            set_flash('success', 'Team removed from Adults League Standings.');
+            $stmt->execute([':id' => $delId]);
+            adfc_delete_uploaded_file($pdo, $oldCrest);
+            set_flash('success', 'Team and its uploaded crest removed from League Standings.');
             redirect('standings.php');
         }
 
         $id           = (int) ($_POST['id'] ?? 0);
+        $groupName    = trim($_POST['group_name'] ?? '20+Above');
+        if (!isset($squadGroups[$groupName])) {
+            $groupName = '20+Above';
+        }
         $teamName     = trim($_POST['team_name'] ?? '');
         $played       = max(0, (int) ($_POST['played'] ?? 0));
         $won          = max(0, (int) ($_POST['won'] ?? 0));
@@ -48,13 +63,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($id > 0) {
+            $oldStmt = $pdo->prepare('SELECT crest_url FROM adults_league_standings WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $id]);
+            $prevCrest = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare(
                 'UPDATE adults_league_standings
-                 SET team_name = :name, crest_url = :crest, played = :p, won = :w, drawn = :d, lost = :l,
+                 SET group_name = :gname, team_name = :name, crest_url = :crest, played = :p, won = :w, drawn = :d, lost = :l,
                      goals_for = :gf, goals_against = :ga, points = :pts, is_adfc = :adfc, sort_order = :so
                  WHERE id = :id'
             );
             $stmt->execute([
+                ':gname' => $groupName,
                 ':name'  => $teamName,
                 ':crest' => $crestUrl,
                 ':p'     => $played,
@@ -68,14 +88,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':so'    => $sortOrder,
                 ':id'    => $id,
             ]);
-            set_flash('success', 'Standings row updated.');
+            if ($prevCrest !== '' && $prevCrest !== $crestUrl) {
+                adfc_delete_uploaded_file($pdo, $prevCrest);
+            }
+            set_flash('success', 'Standings row updated in ' . $groupName . '.');
         } else {
             $stmt = $pdo->prepare(
                 'INSERT INTO adults_league_standings
-                   (team_name, crest_url, played, won, drawn, lost, goals_for, goals_against, points, is_adfc, sort_order)
-                 VALUES (:name, :crest, :p, :w, :d, :l, :gf, :ga, :pts, :adfc, :so)'
+                   (group_name, team_name, crest_url, played, won, drawn, lost, goals_for, goals_against, points, is_adfc, sort_order)
+                 VALUES (:gname, :name, :crest, :p, :w, :d, :l, :gf, :ga, :pts, :adfc, :so)'
             );
             $stmt->execute([
+                ':gname' => $groupName,
                 ':name'  => $teamName,
                 ':crest' => $crestUrl,
                 ':p'     => $played,
@@ -88,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':adfc'  => $isAdfc,
                 ':so'    => $sortOrder,
             ]);
-            set_flash('success', 'Team added to Adults League Standings.');
+            set_flash('success', 'Team added to ' . $groupName . ' standings.');
         }
         redirect('standings.php');
     } catch (Throwable $e) {
@@ -104,24 +128,29 @@ if (isset($_GET['edit'])) {
     $editing = $stmt->fetch() ?: null;
 }
 
-$rows = $pdo->query(
+$allRows = $pdo->query(
     'SELECT *, (CAST(goals_for AS SIGNED) - CAST(goals_against AS SIGNED)) AS gd
      FROM adults_league_standings
      ORDER BY points DESC, gd DESC, goals_for DESC, sort_order ASC, id ASC'
 )->fetchAll();
 
-render_portal_header('Adults League Standings', 'standings', $pdo);
-?>
+// Group rows into the 3 official standings boards
+$boards = [];
+foreach (array_keys($squadGroups) as $gName) {
+    $boards[$gName] = [];
+}
+foreach ($allRows as $r) {
+    $g = isset($boards[$r['group_name']]) ? $r['group_name'] : '20+Above';
+    $boards[$g][] = $r;
+}
 
-<div class="info-box" style="margin-bottom:18px;">
-  <i class="fa fa-trophy" style="color:#16a34a;"></i>
-  <strong>Live Homepage Table:</strong> Rows saved here automatically rank by <strong>Points &rarr; Goal Difference &rarr; Goals For</strong> and power the <strong>Adults League Standings</strong> table on the homepage. Leave Points blank to auto-calculate (<code>3×W + D</code>).
-</div>
+render_portal_header('League Standings', 'standings', $pdo);
+?>
 
 <div class="portal-grid-2">
   <div class="card">
     <div class="card-header">
-      <h2><?= $editing ? 'Edit Team #' . (int) $editing['id'] : 'Add League Team' ?></h2>
+      <h2><?= $editing ? 'Edit Team #' . (int) $editing['id'] : 'Add Team to Standings Board' ?></h2>
       <?php if ($editing): ?><a href="standings.php" class="btn btn-sm btn-outline">Cancel</a><?php endif; ?>
     </div>
     <div class="card-body">
@@ -129,6 +158,18 @@ render_portal_header('Adults League Standings', 'standings', $pdo);
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="save">
         <input type="hidden" name="id" value="<?= (int) ($editing['id'] ?? 0) ?>">
+
+        <div class="form-group">
+          <label for="group_name">Squad Group Board *</label>
+          <select id="group_name" name="group_name" class="form-control" required>
+            <?php
+              $selectedGroup = $editing['group_name'] ?? ($_GET['group'] ?? '20+Above');
+              foreach ($squadGroups as $gKey => $gLabel):
+            ?>
+              <option value="<?= e($gKey) ?>" <?= $selectedGroup === $gKey ? 'selected' : '' ?>><?= e($gLabel) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
 
         <div class="form-group">
           <label for="team_name">Team Name *</label>
@@ -170,11 +211,11 @@ render_portal_header('Adults League Standings', 'standings', $pdo);
 
         <div class="form-row-2">
           <div class="form-group">
-            <label for="points">Points (blank = auto 3W+D)</label>
+            <label for="points">Points</label>
             <input type="number" min="0" id="points" name="points" class="form-control" placeholder="Auto" value="<?= isset($editing) ? (int) $editing['points'] : '' ?>">
           </div>
           <div class="form-group">
-            <label for="sort_order">Tie-break Order</label>
+            <label for="sort_order">Order</label>
             <input type="number" id="sort_order" name="sort_order" class="form-control" value="<?= (int) ($editing['sort_order'] ?? 0) ?>">
           </div>
         </div>
@@ -183,10 +224,10 @@ render_portal_header('Adults League Standings', 'standings', $pdo);
           render_image_picker(
             'crest_file',
             'crest_url',
-            'Club Crest (Optional)',
+            'Club Logo (Optional)',
             $editing['crest_url'] ?? '',
             false,
-            'Upload team crest from computer or phone (Max 5 MB)'
+            ''
           );
         ?>
 
@@ -204,59 +245,64 @@ render_portal_header('Adults League Standings', 'standings', $pdo);
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-header">
-      <h2>Adults League Table (<?= count($rows) ?> Teams)</h2>
-    </div>
-    <div class="table-wrap">
-      <table class="portal-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Team</th>
-            <th>P</th>
-            <th>W</th>
-            <th>D</th>
-            <th>L</th>
-            <th>GD</th>
-            <th>Pts</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php if (!$rows): ?>
-            <tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">No league teams entered yet.</td></tr>
-          <?php else: ?>
-            <?php $pos = 1; foreach ($rows as $r): ?>
-              <tr style="<?= (int) $r['is_adfc'] === 1 ? 'background:#f0fdf4;' : '' ?>">
-                <td><strong><?= $pos++ ?></strong></td>
-                <td style="display:flex; align-items:center; gap:8px;">
-                  <img src="<?= e(portal_img_src($r['crest_url'])) ?>" alt="" style="width:26px; height:26px; object-fit:contain;">
-                  <strong><?= e($r['team_name']) ?></strong>
-                </td>
-                <td><?= (int) $r['played'] ?></td>
-                <td><?= (int) $r['won'] ?></td>
-                <td><?= (int) $r['drawn'] ?></td>
-                <td><?= (int) $r['lost'] ?></td>
-                <td><?= (int) $r['gd'] >= 0 ? '+' . (int) $r['gd'] : (int) $r['gd'] ?></td>
-                <td><span class="badge badge-success"><?= (int) $r['points'] ?></span></td>
-                <td>
-                  <div class="actions-cell">
-                    <a href="standings.php?edit=<?= (int) $r['id'] ?>" class="btn btn-sm btn-outline"><i class="fa fa-pencil"></i></a>
-                    <form method="post" style="display:inline;" data-confirm="Remove this team from standings?">
-                      <?= csrf_field() ?>
-                      <input type="hidden" name="action" value="delete">
-                      <input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
-                      <button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i></button>
-                    </form>
-                  </div>
-                </td>
+  <div>
+    <?php foreach ($boards as $boardName => $rows): ?>
+      <div class="card">
+        <div class="card-header">
+          <h2><i class="fa fa-trophy" style="color:#16a34a;"></i> <?= e($boardName) ?></h2>
+          <span class="badge badge-info"><?= count($rows) ?> Teams</span>
+        </div>
+        <div class="table-wrap">
+          <table class="portal-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Team</th>
+                <th>P</th>
+                <th>W</th>
+                <th>D</th>
+                <th>L</th>
+                <th>GD</th>
+                <th>Pts</th>
+                <th>Actions</th>
               </tr>
-            <?php endforeach; ?>
-          <?php endif; ?>
-        </tbody>
-      </table>
-    </div>
+            </thead>
+            <tbody>
+              <?php if (!$rows): ?>
+                <tr><td colspan="9" style="text-align:center; padding:18px; color:#64748b;">No teams entered for this board yet.</td></tr>
+              <?php else: ?>
+                <?php $pos = 1; foreach ($rows as $r): ?>
+                  <tr style="<?= (int) $r['is_adfc'] === 1 ? 'background:#f0fdf4;' : '' ?>">
+                    <td><strong><?= $pos++ ?></strong></td>
+                    <td style="display:flex; align-items:center; gap:8px;">
+                      <img src="<?= e(portal_img_src($r['crest_url'])) ?>" alt="" class="crest-fixed-sm" style="width:24px; height:24px;">
+                      <strong><?= e($r['team_name']) ?></strong>
+                    </td>
+                    <td><?= (int) $r['played'] ?></td>
+                    <td><?= (int) $r['won'] ?></td>
+                    <td><?= (int) $r['drawn'] ?></td>
+                    <td><?= (int) $r['lost'] ?></td>
+                    <td><?= (int) $r['gd'] >= 0 ? '+' . (int) $r['gd'] : (int) $r['gd'] ?></td>
+                    <td><span class="badge badge-success"><?= (int) $r['points'] ?></span></td>
+                    <td>
+                      <div class="actions-cell">
+                        <a href="standings.php?edit=<?= (int) $r['id'] ?>" class="btn btn-sm btn-outline"><i class="fa fa-pencil"></i></a>
+                        <form method="post" style="display:inline;" data-confirm="Remove this team from <?= e($boardName) ?>?">
+                          <?= csrf_field() ?>
+                          <input type="hidden" name="action" value="delete">
+                          <input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
+                          <button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i></button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <?php endforeach; ?>
   </div>
 </div>
 

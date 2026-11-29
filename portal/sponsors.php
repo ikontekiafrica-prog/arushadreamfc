@@ -17,9 +17,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'delete_sponsor') {
+            $delId = (int) ($_POST['id'] ?? 0);
+            $oldStmt = $pdo->prepare('SELECT logo_url FROM sponsors WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $delId]);
+            $oldLogo = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare('DELETE FROM sponsors WHERE id = :id');
-            $stmt->execute([':id' => (int) ($_POST['id'] ?? 0)]);
-            set_flash('success', 'Sponsor deleted.');
+            $stmt->execute([':id' => $delId]);
+            adfc_delete_uploaded_file($pdo, $oldLogo);
+            set_flash('success', 'Sponsor and its uploaded image deleted.');
             redirect('sponsors.php');
         }
 
@@ -61,6 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($id > 0) {
+            $oldStmt = $pdo->prepare('SELECT logo_url FROM sponsors WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $id]);
+            $prevLogo = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare(
                 'UPDATE sponsors
                  SET name = :name, tier = :tier, description = :description, contribution_summary = :contrib,
@@ -78,6 +88,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':is_active'   => $isActive,
                 ':id'          => $id,
             ]);
+            if ($prevLogo !== '' && $prevLogo !== $logoUrl) {
+                adfc_delete_uploaded_file($pdo, $prevLogo);
+            }
             set_flash('success', 'Sponsor updated.');
         } else {
             $stmt = $pdo->prepare(

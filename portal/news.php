@@ -18,9 +18,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if ($action === 'delete') {
             $id = (int) ($_POST['id'] ?? 0);
+            $oldStmt = $pdo->prepare('SELECT image_url FROM news_articles WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $id]);
+            $oldImg = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare('DELETE FROM news_articles WHERE id = :id');
             $stmt->execute([':id' => $id]);
-            set_flash('success', 'News article deleted.');
+            adfc_delete_uploaded_file($pdo, $oldImg);
+            set_flash('success', 'News article and its uploaded image deleted.');
             redirect('news.php');
         }
 
@@ -53,6 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $slugBase = slugify($title);
 
         if ($id > 0) {
+            $oldStmt = $pdo->prepare('SELECT image_url FROM news_articles WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $id]);
+            $prevImg = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare(
                 'UPDATE news_articles
                  SET title = :title, category = :category, summary = :summary, content = :content,
@@ -69,6 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':is_published'   => $isPublished,
                 ':id'             => $id,
             ]);
+            if ($prevImg !== '' && $prevImg !== $imageUrl) {
+                adfc_delete_uploaded_file($pdo, $prevImg);
+            }
             set_flash('success', 'News article updated successfully.');
         } else {
             // Ensure unique slug

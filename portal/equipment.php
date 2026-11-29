@@ -23,9 +23,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'delete') {
+            $delId = (int) ($_POST['id'] ?? 0);
+            $oldStmt = $pdo->prepare('SELECT image_url FROM equipment_items WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $delId]);
+            $oldImg = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare('DELETE FROM equipment_items WHERE id = :id');
-            $stmt->execute([':id' => (int) ($_POST['id'] ?? 0)]);
-            set_flash('success', 'Equipment item deleted.');
+            $stmt->execute([':id' => $delId]);
+            adfc_delete_uploaded_file($pdo, $oldImg);
+            set_flash('success', 'Equipment item and its uploaded image deleted.');
             redirect('equipment.php');
         }
 
@@ -53,6 +59,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($id > 0) {
+            $oldStmt = $pdo->prepare('SELECT image_url FROM equipment_items WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $id]);
+            $prevImg = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare(
                 'UPDATE equipment_items
                  SET name = :name, status = :status, quantity_label = :qty, description = :desc,
@@ -68,6 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':priority' => $priority,
                 ':id'       => $id,
             ]);
+            if ($prevImg !== '' && $prevImg !== $imageUrl) {
+                adfc_delete_uploaded_file($pdo, $prevImg);
+            }
             set_flash('success', 'Equipment item updated.');
         } else {
             $stmt = $pdo->prepare(

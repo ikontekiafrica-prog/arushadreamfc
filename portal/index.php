@@ -8,19 +8,22 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/match_lifecycle.php';
 require_once __DIR__ . '/includes/layout.php';
+require_once __DIR__ . '/applicant/auth.php';
 
 require_auth();
 $pdo = getDB();
+purge_expired_rejected_applicants($pdo);
 sync_match_statuses($pdo);
+sync_calendar_events($pdo);
 
 $stats = [
     'news'          => (int) $pdo->query('SELECT COUNT(*) FROM news_articles')->fetchColumn(),
-    'players'       => (int) $pdo->query('SELECT COUNT(*) FROM players')->fetchColumn(),
+    'calendar'      => (int) $pdo->query('SELECT COUNT(*) FROM calendar_events')->fetchColumn(),
     'matches'       => (int) $pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn(),
     'gallery'       => (int) $pdo->query('SELECT COUNT(*) FROM gallery_items')->fetchColumn(),
     'sponsors'      => (int) $pdo->query('SELECT COUNT(*) FROM sponsors')->fetchColumn(),
     'equipment'     => (int) $pdo->query('SELECT COUNT(*) FROM equipment_items')->fetchColumn(),
-    'registrations' => (int) $pdo->query("SELECT COUNT(*) FROM player_registrations WHERE status = 'new'")->fetchColumn(),
+    'registrations' => (int) $pdo->query("SELECT COUNT(*) FROM player_registrations WHERE status = 'pending'")->fetchColumn(),
     'messages'      => (int) $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn(),
     'pledges'       => (int) $pdo->query("SELECT COUNT(*) FROM sponsor_pledges WHERE status = 'new'")->fetchColumn(),
 ];
@@ -37,7 +40,7 @@ render_portal_header('Dashboard Overview', 'dashboard', $pdo);
     <div class="kpi-icon green"><i class="fa fa-user-plus"></i></div>
     <div>
       <div class="kpi-value"><?= $stats['registrations'] ?></div>
-      <div class="kpi-label">New Player Applications</div>
+      <div class="kpi-label">Pending Player Applications</div>
     </div>
   </a>
   <a href="messages.php" class="kpi-card">
@@ -61,11 +64,11 @@ render_portal_header('Dashboard Overview', 'dashboard', $pdo);
       <div class="kpi-label">News Articles</div>
     </div>
   </a>
-  <a href="players.php" class="kpi-card">
-    <div class="kpi-icon gold"><i class="fa fa-star"></i></div>
+  <a href="calendar.php" class="kpi-card">
+    <div class="kpi-icon gold"><i class="fa fa-calendar"></i></div>
     <div>
-      <div class="kpi-value"><?= $stats['players'] ?></div>
-      <div class="kpi-label">Key Players Listed</div>
+      <div class="kpi-value"><?= $stats['calendar'] ?></div>
+      <div class="kpi-label">Calendar Events</div>
     </div>
   </a>
   <a href="matches.php" class="kpi-card">
@@ -84,10 +87,9 @@ render_portal_header('Dashboard Overview', 'dashboard', $pdo);
   <div class="card-body" style="display:flex; gap:10px; flex-wrap:wrap;">
     <a href="news.php" class="btn btn-primary"><i class="fa fa-plus"></i> Post News Article</a>
     <a href="matches.php" class="btn btn-dark"><i class="fa fa-calendar-plus-o"></i> Schedule Match</a>
-    <a href="standings.php" class="btn btn-outline"><i class="fa fa-trophy"></i> Adults Standings</a>
+    <a href="standings.php" class="btn btn-outline"><i class="fa fa-trophy"></i> League Standings</a>
     <a href="gallery.php" class="btn btn-outline"><i class="fa fa-upload"></i> Upload Gallery Photo</a>
     <a href="registrations.php" class="btn btn-outline"><i class="fa fa-file-pdf-o"></i> Applications &amp; PDFs</a>
-    <a href="api/public.php?resource=home" target="_blank" class="btn btn-outline"><i class="fa fa-code"></i> Test Live Home API</a>
   </div>
 </div>
 
@@ -116,7 +118,7 @@ render_portal_header('Dashboard Overview', 'dashboard', $pdo);
                 <td><strong><?= e($reg['player_name']) ?></strong><br><small style="color:#64748b;"><?= e($reg['dob_or_age']) ?></small></td>
                 <td><?= e($reg['age_category']) ?></td>
                 <td><?= e($reg['parent_phone']) ?></td>
-                <td><span class="badge badge-<?= $reg['status'] === 'new' ? 'warning' : ($reg['status'] === 'enrolled' ? 'success' : 'info') ?>"><?= e($reg['status']) ?></span></td>
+                <td><span class="badge badge-<?= $reg['status'] === 'accepted' ? 'success' : ($reg['status'] === 'rejected' ? 'danger' : 'warning') ?>"><?= e(ucfirst($reg['status'])) ?></span></td>
               </tr>
             <?php endforeach; ?>
           <?php endif; ?>

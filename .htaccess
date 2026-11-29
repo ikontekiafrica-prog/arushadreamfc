@@ -1,0 +1,88 @@
+# Arusha Dream Football Centre - Clean SEO URLs, Protocol Enforcement, Caching & Security
+# Safe for Laragon Apache & production cPanel/VPS (all directives guarded by IfModule)
+
+Options -Indexes -MultiViews
+DirectoryIndex index.html index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 1. Enforce HTTPS on production domains (automatically bypassed on local dev hosts)
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1|.*\.test|.*\.local)(:[0-9]+)?$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  # 2. Dynamic XML Sitemap at /sitemap.xml
+  RewriteRule ^sitemap\.xml$ sitemap.php [L]
+
+  # 3. Clean 301 Redirect: /index.html or /index.php -> /  (and /dir/index.php -> /dir/)
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+  RewriteCond %{THE_REQUEST} \s/+index\.(html|php)[\s?] [NC]
+  RewriteRule ^index\.(html|php)$ / [R=301,L]
+
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+  RewriteCond %{THE_REQUEST} \s/+(.+?)/index\.(html|php)[\s?] [NC]
+  RewriteRule ^(.+?)/index\.(html|php)$ /$1/ [R=301,L]
+
+  # 4. Clean 301 Redirect: strip .html and .php from public & portal page URLs
+  #    - Only on GET/HEAD (never interrupts POST form submissions)
+  #    - Exempts API endpoints, sitemap.php, and component fragments
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+  RewriteCond %{REQUEST_URI} !^/portal/api/ [NC]
+  RewriteCond %{REQUEST_URI} !^/(sitemap\.php|header\.html|footer\.html)$ [NC]
+  RewriteCond %{THE_REQUEST} \s/+(.+?)\.(html|php)[\s?] [NC]
+  RewriteRule ^(.+?)\.(html|php)$ /$1 [R=301,L]
+
+  # 5. Clean trailing slash removal on non-directory URLs (e.g. /about/ -> /about)
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} (.+)/$
+  RewriteRule ^ %1 [R=301,L]
+
+  # 6. Internal Rewrite: serve extensionless URLs seamlessly from .html or .php
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}\.html -f
+  RewriteRule ^(.+?)/?$ $1.html [L]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}\.php -f
+  RewriteRule ^(.+?)/?$ $1.php [L]
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml application/xml text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/gif "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+  ExpiresByType image/x-icon "access plus 30 days"
+  ExpiresByType font/woff "access plus 30 days"
+  ExpiresByType font/woff2 "access plus 30 days"
+  ExpiresByType application/font-woff "access plus 30 days"
+  ExpiresByType application/vnd.ms-fontobject "access plus 30 days"
+  ExpiresByType font/ttf "access plus 30 days"
+  ExpiresByType text/css "access plus 1 day"
+  ExpiresByType application/javascript "access plus 1 day"
+  ExpiresByType text/javascript "access plus 1 day"
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType application/json "access plus 0 seconds"
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header append Vary Accept-Encoding
+
+  # Always revalidate PWA Service Worker & Web App Manifest
+  <FilesMatch "^(sw\.js|manifest\.json)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>

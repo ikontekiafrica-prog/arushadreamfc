@@ -12,11 +12,11 @@ require_auth();
 $pdo = getDB();
 
 $categories = [
-    'cat-grassroots' => 'Grassroots (U6-U8)',
-    'cat-youth'      => 'Youth Academy (U9-U15)',
-    'cat-elite'      => 'Elite Squads (U16-U20)',
-    'cat-womens'     => 'Women\'s Football',
-    'cat-community'  => 'Charity & Community',
+    'cat-grassroots' => 'Under 5 & Under 7',
+    'cat-youth'      => 'Under 9, 11 & 13',
+    'cat-elite'      => 'Under 15, 17 & 20+Above',
+    'cat-womens'     => 'Girls & Women',
+    'cat-community'  => 'Community & Events',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -25,9 +25,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'delete') {
+            $delId = (int) ($_POST['id'] ?? 0);
+            $oldStmt = $pdo->prepare('SELECT image_url FROM gallery_items WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $delId]);
+            $oldImg = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare('DELETE FROM gallery_items WHERE id = :id');
-            $stmt->execute([':id' => (int) ($_POST['id'] ?? 0)]);
-            set_flash('success', 'Gallery photo removed.');
+            $stmt->execute([':id' => $delId]);
+            adfc_delete_uploaded_file($pdo, $oldImg);
+            set_flash('success', 'Gallery photo and its uploaded file removed.');
             redirect('gallery.php');
         }
 
@@ -56,6 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($id > 0) {
+            $oldStmt = $pdo->prepare('SELECT image_url FROM gallery_items WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $id]);
+            $prevImg = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare(
                 'UPDATE gallery_items
                  SET title = :title, description = :description, category = :category,
@@ -72,6 +82,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':is_visible'  => $isVisible,
                 ':id'          => $id,
             ]);
+            if ($prevImg !== '' && $prevImg !== $imageUrl) {
+                adfc_delete_uploaded_file($pdo, $prevImg);
+            }
             set_flash('success', 'Gallery item updated.');
         } else {
             $stmt = $pdo->prepare(

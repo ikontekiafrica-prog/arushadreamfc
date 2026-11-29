@@ -33,17 +33,9 @@
     });
 
     /* ==============================================
-       LOADER -->
+       LOADER (disabled for instant page paint) -->
         =============================================== */
-
-    $(document).ready(function() {
-        $("#preloader").fadeOut(300);
-        $(".preloader").fadeOut("fast");
-    });
-    $(window).on('load', function() {
-        $("#preloader").fadeOut(200);
-        $(".preloader").fadeOut("fast");
-    });
+    $("#preloader, .preloader").remove();
 
     /* ==============================================
      FUN FACTS -->
@@ -163,144 +155,94 @@
     initMatchCountdown();
 
     /* ==============================================
-     UNIFIED FORM HANDLERS (Contact, Join, Support) -->
-     Persists to PHP/MySQL Admin Portal (portal/api/submit.php) when hosted on PHP
-     and always provides instant WhatsApp Direct fallback.
+     UNIFIED FORM HANDLERS (Sponsorship & Support)
+     Persists to PHP/MySQL Admin Portal (portal/api/submit.php) with Google
+     reCAPTCHA v3 verification and provides instant WhatsApp Direct follow-up.
      =============================================== */
+    var ADFC_RECAPTCHA_SITE_KEY = '6LdSpDIuAAAAALtrFB9tCLWfOlTSQYrmHEp3VXKY';
+
     function postToPortalApi(payload) {
         if (window.location.protocol.indexOf('http') !== 0 || typeof fetch !== 'function') {
-            return;
+            return Promise.resolve({ ok: true });
         }
-        fetch('portal/api/submit.php', {
+        return fetch('portal/api/submit.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
-        }).catch(function() {
-            // Static host fallback: silently ignore if PHP endpoint is unavailable
+        })
+        .then(function(res) { return res.json().catch(function() { return { ok: res.ok }; }); })
+        .catch(function() {
+            return { ok: false, error: 'Unable to reach server right now.' };
+        });
+    }
+
+    function executeRecaptchaV3(action) {
+        return new Promise(function(resolve) {
+            if (window.grecaptcha && typeof window.grecaptcha.ready === 'function') {
+                window.grecaptcha.ready(function() {
+                    window.grecaptcha.execute(ADFC_RECAPTCHA_SITE_KEY, { action: action })
+                        .then(function(token) { resolve(token || ''); })
+                        .catch(function() { resolve(''); });
+                });
+            } else {
+                resolve('');
+            }
         });
     }
 
     jQuery(document).ready(function($) {
-        // 1. General Contact Form
-        $('#contactform').on('submit', function(e) {
-            e.preventDefault();
-            var $form = $(this);
-            var name = $('#name').val() || $('#first_name').val() || 'Friend';
-            var email = $('#email').val() || '';
-            var phone = $('#phone').val() || '';
-            var location = $('#address').val() || '';
-            var msg = $('#message').val() || $('#comments').val() || '';
-
-            postToPortalApi({
-                action: 'contact',
-                name: name,
-                email: email,
-                phone: phone,
-                location: location,
-                message: msg
-            });
-
-            var responseBox = $('#contact_form_responce');
-            var whatsappText = encodeURIComponent('Hello Arusha Dream FC! My name is ' + name + ' (' + phone + ', ' + email + '). ' + msg);
-            var whatsappUrl = 'https://wa.me/255752553876?text=' + whatsappText;
-
-            responseBox.html(
-                '<div class="alert alert-success" style="margin-top:20px; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:15px;">' +
-                '<strong>Thank you, ' + name + '!</strong> Your inquiry has been recorded.<br>' +
-                'For immediate response, click below to open chat directly with our Team Manager:<br>' +
-                '<a href="' + whatsappUrl + '" target="_blank" class="btn-whatsapp-direct" style="margin-top:10px; display:inline-block;"><i class="fa fa-whatsapp"></i> Chat via WhatsApp Now</a>' +
-                '</div>'
-            ).fadeIn();
-
-            $form[0].reset();
-        });
-
-        // 2. Player Registration Form
-        $('#joinform').on('submit', function(e) {
-            e.preventDefault();
-            var playerName = $('#player_name').val();
-            var dob = $('#player_dob').val();
-            var gender = $('#player_gender').val();
-            var category = $('#player_category').val();
-            var position = $('#player_position').val();
-            var parentName = $('#parent_name').val();
-            var parentPhone = $('#parent_phone').val();
-            var location = $('#player_location').val();
-            var school = $('#player_school').val();
-            var notes = $('#player_notes').val();
-
-            postToPortalApi({
-                action: 'join',
-                player_name: playerName,
-                dob_or_age: dob,
-                gender: gender,
-                age_category: category,
-                preferred_position: position,
-                school_grade: school,
-                parent_name: parentName,
-                parent_phone: parentPhone,
-                location: location,
-                medical_notes: notes
-            });
-
-            var text = 'ADFC PLAYER REGISTRATION ENROLLMENT:\n' +
-                '• Player: ' + playerName + ' (' + gender + ', DOB: ' + dob + ')\n' +
-                '• Age Category: ' + category + '\n' +
-                '• Preferred Position: ' + position + '\n' +
-                '• School: ' + school + '\n' +
-                '• Parent/Guardian: ' + parentName + ' (' + parentPhone + ')\n' +
-                '• Ward / Street: ' + location + '\n' +
-                '• Notes: ' + (notes || 'None');
-
-            var waUrl = 'https://wa.me/255752553876?text=' + encodeURIComponent(text);
-
-            $('#join_form_response').html(
-                '<div class="alert alert-success" style="margin-top:20px; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:20px;">' +
-                '<h4><i class="fa fa-check-circle"></i> Registration Details Submitted!</h4>' +
-                '<p>Thank you for registering <strong>' + playerName + '</strong> with Arusha Dream Football Centre.</p>' +
-                '<p>Click below to notify Team Manager Engineer Matokeo Owden via WhatsApp to confirm the next training schedule:</p>' +
-                '<a href="' + waUrl + '" target="_blank" class="btn-whatsapp-direct"><i class="fa fa-whatsapp"></i> Confirm Registration via WhatsApp</a>' +
-                '</div>'
-            ).fadeIn();
-
-            $(this)[0].reset();
-        });
-
-        // 3. Sponsorship & Donation Form
+        // Sponsorship & Donation Pledge Form (reCAPTCHA v3 protected)
         $('#supportform').on('submit', function(e) {
             e.preventDefault();
+            var $form = $(this);
+            var $submitBtn = $form.find('button[type="submit"]');
             var sponsorName = $('#sponsor_name').val();
             var sponsorEmail = $('#sponsor_email').val();
             var sponsorPhone = $('#sponsor_phone').val();
             var sponsorTier = $('#sponsor_tier').val();
             var sponsorMsg = $('#sponsor_message').val();
 
-            postToPortalApi({
-                action: 'sponsor',
-                sponsor_name: sponsorName,
-                email: sponsorEmail,
-                phone: sponsorPhone,
-                tier: sponsorTier,
-                message: sponsorMsg
+            $submitBtn.prop('disabled', true);
+
+            executeRecaptchaV3('sponsor_pledge').then(function(token) {
+                return postToPortalApi({
+                    action: 'sponsor',
+                    sponsor_name: sponsorName,
+                    email: sponsorEmail,
+                    phone: sponsorPhone,
+                    tier: sponsorTier,
+                    message: sponsorMsg,
+                    recaptcha_token: token
+                });
+            }).then(function(res) {
+                $submitBtn.prop('disabled', false);
+                if (res && res.ok === false) {
+                    $('#support_form_response').html(
+                        '<div class="alert alert-danger" style="margin-top:20px; background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; border-radius:6px; padding:16px;">' +
+                        '<strong>Verification Failed:</strong> ' + (res.error || 'Please try again.') +
+                        '</div>'
+                    ).fadeIn();
+                    return;
+                }
+
+                var text = 'ADFC SPONSORSHIP / DONATION PLEDGE:\n' +
+                    '• Sponsor/Partner: ' + sponsorName + ' (' + sponsorPhone + ', ' + sponsorEmail + ')\n' +
+                    '• Sponsorship Type: ' + sponsorTier + '\n' +
+                    '• Message: ' + sponsorMsg;
+
+                var waUrl = 'https://wa.me/255752553876?text=' + encodeURIComponent(text);
+
+                $('#support_form_response').html(
+                    '<div class="alert alert-success" style="margin-top:20px; background:#ffedd5; color:#c2410c; border:1px solid #fdba74; border-radius:6px; padding:20px;">' +
+                    '<h4><i class="fa fa-heart"></i> Thank You for Supporting Our Young Talents!</h4>' +
+                    '<p>Your partnership pledge as <strong>' + sponsorTier + '</strong> has been received with deep gratitude.</p>' +
+                    '<p>Connect directly with Team Manager Eng. Matokeo Owden on WhatsApp to coordinate donation details or equipment handover:</p>' +
+                    '<a href="' + waUrl + '" target="_blank" class="btn-whatsapp-direct"><i class="fa fa-whatsapp"></i> Connect via WhatsApp Directly</a>' +
+                    '</div>'
+                ).fadeIn();
+
+                $form[0].reset();
             });
-
-            var text = 'ADFC SPONSORSHIP / DONATION PLEDGE:\n' +
-                '• Sponsor/Partner: ' + sponsorName + ' (' + sponsorPhone + ', ' + sponsorEmail + ')\n' +
-                '• Sponsorship Type: ' + sponsorTier + '\n' +
-                '• Message: ' + sponsorMsg;
-
-            var waUrl = 'https://wa.me/255752553876?text=' + encodeURIComponent(text);
-
-            $('#support_form_response').html(
-                '<div class="alert alert-success" style="margin-top:20px; background:#ffedd5; color:#c2410c; border:1px solid #fdba74; border-radius:6px; padding:20px;">' +
-                '<h4><i class="fa fa-heart"></i> Thank You for Supporting Our Young Talents!</h4>' +
-                '<p>Your partnership pledge as <strong>' + sponsorTier + '</strong> has been received with deep gratitude.</p>' +
-                '<p>Connect directly with Team Manager Eng. Matokeo Owden on WhatsApp to coordinate donation details or equipment handover:</p>' +
-                '<a href="' + waUrl + '" target="_blank" class="btn-whatsapp-direct"><i class="fa fa-whatsapp"></i> Connect via WhatsApp Directly</a>' +
-                '</div>'
-            ).fadeIn();
-
-            $(this)[0].reset();
         });
     });
 
@@ -534,23 +476,22 @@ var TxtType = function(el, toRotate, period) {
    CLIENT-SIDE LIVE SEARCH ENGINE & MODAL
 ================================================================== */
 var ADFC_SEARCH_INDEX = [
-    { title: "Home Page", url: "index.html", snippet: "Arusha Dream Football Centre official portal empowering talents across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania." },
-    { title: "Profile, Founders, Challenges & Legal Docs", url: "about.html", snippet: "Centre profile, Founders Dennis Zacharia Shemtoi & Eng. Matokeo Owden, Technical Director Fikiri Elias Mahiza, Challenges, and Legal Documents." },
-    { title: "Challenges Faced by the Centre", url: "about.html#challenges", snippet: "No permanent training playgrounds, transport, tournament costs, training equipment, hostels, food, water, training shoes, and staff salaries." },
-    { title: "Tools & Equipments Owned vs. Required (Missing)", url: "equipment.html", snippet: "90+ footballs, 70+ pairs of shoes, cones, bibs, ladders, hurdles, mannequins, Veo Sports Camera, FORZA mini goals, conditioning dummy, and travelling uniforms." },
-    { title: "Travelling Uniforms & Match Kits", url: "equipment.html#uniforms", snippet: "Official travelling tracksuits, Tribute match kits, and squad uniforms for ages 5 to U20." },
-    { title: "Programs & Age Groups (U6 to U20)", url: "programs.html", snippet: "Structured training pathways for boys & girls: U6-U8, U9-U11, U12-U13, U14-U15, U16-U17, U18-U20 and Women's Football." },
-    { title: "Friendly Matches, Calendar & Opportunities", url: "matches.html", snippet: "Geita Gold FC vs Arusha Dream FC at Aga Khan Ground (Paul Nonga, Zuberi Katwila), Centre Calendar, and player/volunteer opportunities." },
-    { title: "Individual Key Players & Highlight Videos", url: "players.html", snippet: "Key player profiles and match video highlights for Under-20 (17-20 years), 5 to 15 years, and Girls' & Women's squads." },
-    { title: "Sponsors: Tribute Tanzania Limited & Support Us", url: "sponsors.html", snippet: "Sponsored supported so far: Tribute Tanzania Limited (90+ footballs, 70+ pairs shoes, 21 mannequins, 120 bibs, 45+ hurdles) and M-Pesa donations." },
-    { title: "Donate via M-Pesa & Tigo Pesa", url: "sponsors.html#channels", snippet: "Mobile money donation details: M-Pesa +255 752 553 876 (Eng. Matokeo Owden) & Tigo Pesa +255 655 424 590 (Dennis Zacharia Shemtoi)." },
-    { title: "Join Free - Player Registration & Trials", url: "join.html", snippet: "Player enrollment portal for boys, girls, and youth aged 5 to U20 across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania." },
-    { title: "Safeguarding & Child Protection Policy", url: "safeguarding.html", snippet: "Zero tolerance for abuse, safe travel, coach standards, and child welfare protection." },
-    { title: "Technical Bench, Coaches, Staff & Volunteers", url: "team.html", snippet: "President Dennis Zacharia Shemtoi, CEO Eng. Matokeo Owden, Technical Director Fikiri Elias Mahiza, Coaches Abdul Razack Amir, Musa Hussein Mrisho, and Volunteers." },
-    { title: "Latest News & Bulletins", url: "news.html", snippet: "Updates on enrolled players, tournament results, friendly matches, and education mentorship." },
-    { title: "Photo & Match Gallery", url: "gallery.html", snippet: "Stadium photos, training drills, kit distribution, and youth tournament moments." },
-    { title: "Visit Tanzania - Mountains, Rivers, Ocean, Parks & Wildlife", url: "visit-tanzania.html", snippet: "Explore Tanzania's mountains (Kilimanjaro & Mount Meru), rivers (Mara & Rufiji), Indian Ocean (Zanzibar), and national parks & wildlife (Serengeti, Ngorongoro, Tarangire)." },
-    { title: "Contact Us & Location", url: "contact.html", snippet: "Plot No. 36/37DD Kware Street, Elerai Ward, Sakina Area, Arusha, Tanzania." }
+    { title: "Home Page", url: "/", snippet: "Arusha Dream Football Centre official portal empowering talents across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania." },
+    { title: "Profile, Founders, Challenges & Legal Docs", url: "/about", snippet: "Centre profile, Founders Dennis Zacharia Shemtoi & Eng. Matokeo Owden, Technical Director Fikiri Elias Mahiza, Challenges, and Legal Documents." },
+    { title: "Challenges Faced by the Centre", url: "/about#challenges", snippet: "No permanent training playgrounds, transport, tournament costs, training equipment, hostels, food, water, training shoes, and staff salaries." },
+    { title: "Tools & Equipments Owned vs. Required (Missing)", url: "/equipment", snippet: "90+ footballs, 70+ pairs of shoes, cones, bibs, ladders, hurdles, mannequins, Veo Sports Camera, FORZA mini goals, conditioning dummy, and travelling uniforms." },
+    { title: "Travelling Uniforms & Match Kits", url: "/equipment#uniforms", snippet: "Official travelling tracksuits, Tribute match kits, and squad uniforms for Under 5 to 20+Above squads." },
+    { title: "Programs & Age Groups", url: "/programs", snippet: "Structured football groups for both boys and girls: Under 5, Under 7, Under 9, Under 11, Under 13, Under 15, Under 17, and 20+Above." },
+    { title: "Friendly Matches, Calendar & Opportunities", url: "/matches", snippet: "Friendly matches, Centre Calendar, coaching staff (Zuberi Katwila, Paul Nonga), and player/volunteer opportunities." },
+    { title: "Sponsors: Tribute Tanzania Limited & Support Us", url: "/sponsors", snippet: "Sponsored supported so far: Tribute Tanzania Limited (90+ footballs, 70+ pairs shoes, 21 mannequins, 120 bibs, 45+ hurdles) and M-Pesa donations." },
+    { title: "Donate via M-Pesa & Tigo Pesa", url: "/sponsors#channels", snippet: "Mobile money donation details: M-Pesa +255 752 553 876 (Eng. Matokeo Owden) & Tigo Pesa +255 655 424 590 (Dennis Zacharia Shemtoi)." },
+    { title: "Join Free - Player Registration & Trials", url: "/join", snippet: "Player enrollment portal for boys and girls from Under 5 to 20+Above across Arusha, Kilimanjaro, Manyara, Dodoma, and all over Tanzania." },
+    { title: "Safeguarding & Child Protection Policy", url: "/safeguarding", snippet: "Zero tolerance for abuse, safe travel, coach standards, and child welfare protection." },
+    { title: "Technical Bench, Coaches, Staff & Volunteers", url: "/team", snippet: "President Dennis Zacharia Shemtoi, CEO Eng. Matokeo Owden, Technical Director Fikiri Elias Mahiza, Coaches Abdul Razack Amir, Musa Hussein Mrisho, and Volunteers." },
+    { title: "Latest News & Bulletins", url: "/news", snippet: "Updates on enrolled players, tournament results, friendly matches, and education mentorship." },
+    { title: "Photo & Match Gallery", url: "/gallery", snippet: "Stadium photos, training drills, kit distribution, and youth tournament moments." },
+    { title: "Visit Tanzania - Mountains, Rivers, Ocean, Parks & Wildlife", url: "/visit-tanzania", snippet: "Explore Tanzania's mountains (Kilimanjaro & Mount Meru), rivers (Mara & Rufiji), Indian Ocean (Zanzibar), and national parks & wildlife (Serengeti, Ngorongoro, Tarangire)." },
+    { title: "Contact Us & Location", url: "/contact", snippet: "Plot No. 36/37DD Kware Street, Elerai Ward, Sakina Area, Arusha, Tanzania." }
 ];
 
 function handleSiteSearch(e) {

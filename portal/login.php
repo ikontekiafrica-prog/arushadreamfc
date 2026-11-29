@@ -12,25 +12,30 @@ if (current_admin()) {
 }
 
 $error = '';
-$needsInstall = false;
+$dbError = '';
 
 try {
     $pdo = getDB();
-    $adminCount = (int) $pdo->query('SELECT COUNT(*) FROM admin_users')->fetchColumn();
-    if ($adminCount === 0) {
-        $needsInstall = true;
-    }
 } catch (Throwable $e) {
-    $needsInstall = true;
+    $pdo = null;
+    $msg = $e->getMessage();
+    if (stripos($msg, 'Access denied') !== false) {
+        $dbError = 'Database access denied for user <code>' . e(ADFC_DB_USER) . '</code> on <code>' . e(ADFC_DB_NAME) . '</code>. Verify credentials and privileges in cPanel → Manage My Databases.<br><small style="opacity:0.85;">MySQL detail: ' . e($msg) . '</small>';
+    } else {
+        $dbError = 'Unable to connect to database <code>' . e(ADFC_DB_NAME) . '</code> (' . e($msg) . ').';
+    }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$needsInstall) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo instanceof PDO) {
     verify_csrf();
 
     $identity = trim($_POST['identity'] ?? '');
     $password = $_POST['password'] ?? '';
+    $captcha  = adfc_verify_recaptcha_v3((string) ($_POST['recaptcha_token'] ?? ''), 'admin_login');
 
-    if ($identity === '' || $password === '') {
+    if (!$captcha['ok']) {
+        $error = $captcha['error'];
+    } elseif ($identity === '' || $password === '') {
         $error = 'Please enter both username/email and password.';
     } else {
         try {
@@ -71,12 +76,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$needsInstall) {
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ADFC Portal">
   <title>Admin Login — Arusha Dream Football Centre</title>
+  <link rel="manifest" href="manifest.json">
   <link rel="shortcut icon" href="../images/logo.png" type="image/x-icon">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="../css/font-awesome.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/portal.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"></noscript>
+  <link rel="stylesheet" href="assets/portal.css?v=2.3">
 </head>
 <body class="auth-body">
   <div class="auth-card">
@@ -88,18 +100,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$needsInstall) {
       </div>
     </div>
 
-    <?php if ($needsInstall): ?>
-      <div class="alert alert-warning">
-        <span>The MySQL database has not been initialized yet. Run the one-click installer first.</span>
+    <?php if ($dbError !== ''): ?>
+      <div class="alert alert-danger">
+        <span><?= $dbError ?></span>
       </div>
-      <a href="install.php" class="btn btn-primary btn-block">Open Portal Installer</a>
     <?php else: ?>
       <?php if ($error): ?>
         <div class="alert alert-danger"><?= e($error) ?></div>
       <?php endif; ?>
 
-      <form method="post" autocomplete="on">
+      <form method="post" autocomplete="on" data-recaptcha-action="admin_login">
         <?= csrf_field() ?>
+        <?= recaptcha_field() ?>
         <div class="form-group">
           <label for="identity">Username or Email</label>
           <input type="text" id="identity" name="identity" class="form-control" placeholder="admin or info@arushadreamfc.com" required autofocus
@@ -115,9 +127,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$needsInstall) {
       </form>
     <?php endif; ?>
 
-    <div style="text-align:center; margin-top:18px; font-size:12.5px; color:#64748b;">
-      <a href="../index.html"><i class="fa fa-arrow-left"></i> Back to Arusha Dream FC Website</a>
+    <div style="text-align:center; margin-top:16px; font-size:12.5px; color:#64748b;">
+      <a href="/"><i class="fa fa-arrow-left"></i> Back to Arusha Dream FC Website</a>
     </div>
   </div>
+  <script src="assets/portal.js?v=2.3"></script>
+  <?php render_recaptcha_v3_scripts(); ?>
 </body>
 </html>

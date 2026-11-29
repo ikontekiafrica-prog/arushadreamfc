@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 require_once dirname(__DIR__) . '/config/database.php';
+require_once dirname(__DIR__) . '/includes/recaptcha.php';
 
 // Support both application/json and standard form POST
 $raw = file_get_contents('php://input');
@@ -38,6 +39,12 @@ try {
     $pdo = getDB();
 
     if ($action === 'contact') {
+        $captcha = adfc_verify_recaptcha_v3((string) ($payload['recaptcha_token'] ?? ''), 'contact');
+        if (!$captcha['ok']) {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => $captcha['error']]);
+            exit;
+        }
         $name     = trim((string) ($payload['name'] ?? ''));
         $email    = trim((string) ($payload['email'] ?? ''));
         $phone    = trim((string) ($payload['phone'] ?? ''));
@@ -76,6 +83,13 @@ try {
     }
 
     if ($action === 'sponsor') {
+        $captcha = adfc_verify_recaptcha_v3((string) ($payload['recaptcha_token'] ?? ''), 'sponsor_pledge');
+        if (!$captcha['ok']) {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => $captcha['error']]);
+            exit;
+        }
+
         $sponsorName = trim((string) ($payload['sponsor_name'] ?? ''));
         $email       = trim((string) ($payload['email'] ?? ''));
         $phone       = trim((string) ($payload['phone'] ?? ''));

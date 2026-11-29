@@ -24,9 +24,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'delete') {
+            $delId = (int) ($_POST['id'] ?? 0);
+            $oldStmt = $pdo->prepare('SELECT photo_url FROM team_staff WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $delId]);
+            $oldPhoto = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare('DELETE FROM team_staff WHERE id = :id');
-            $stmt->execute([':id' => (int) ($_POST['id'] ?? 0)]);
-            set_flash('success', 'Team member removed.');
+            $stmt->execute([':id' => $delId]);
+            adfc_delete_uploaded_file($pdo, $oldPhoto);
+            set_flash('success', 'Team member and uploaded photo removed.');
             redirect('team.php');
         }
 
@@ -53,6 +59,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($id > 0) {
+            $oldStmt = $pdo->prepare('SELECT photo_url FROM team_staff WHERE id = :id LIMIT 1');
+            $oldStmt->execute([':id' => $id]);
+            $prevPhoto = (string) ($oldStmt->fetchColumn() ?: '');
+
             $stmt = $pdo->prepare(
                 'UPDATE team_staff
                  SET full_name = :name, role_title = :role, section = :section, bio = :bio,
@@ -70,6 +80,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':active'     => $isActive,
                 ':id'         => $id,
             ]);
+            if ($prevPhoto !== '' && $prevPhoto !== $photoUrl) {
+                adfc_delete_uploaded_file($pdo, $prevPhoto);
+            }
             set_flash('success', 'Team member updated.');
         } else {
             $stmt = $pdo->prepare(

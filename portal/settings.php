@@ -15,7 +15,7 @@ $settingFields = [
     'site_title'             => 'Site Name',
     'site_motto'             => 'Centre Motto',
     'enrolled_players_count' => 'Enrolled Players Stat (e.g. 65+)',
-    'age_categories_count'   => 'Age Categories Stat (e.g. 7)',
+    'age_categories_count'   => 'Age Categories Stat (e.g. 8)',
     'primary_phone'          => 'Primary Phone (CEO / Manager)',
     'secondary_phone'        => 'Secondary Phone (President)',
     'whatsapp_number'        => 'WhatsApp Number (digits only, e.g. 255752553876)',
@@ -102,6 +102,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             set_flash('success', 'New portal user created.');
             redirect('settings.php');
         }
+
+        if ($action === 'delete_admin' || $action === 'toggle_admin') {
+            if (($admin['role'] ?? '') !== 'super_admin') {
+                throw new RuntimeException('Only Super Admins can manage portal users.');
+            }
+            $targetId = (int) ($_POST['target_id'] ?? 0);
+            $tStmt = $pdo->prepare('SELECT id, role, is_active FROM admin_users WHERE id = :id LIMIT 1');
+            $tStmt->execute([':id' => $targetId]);
+            $target = $tStmt->fetch();
+            if (!$target) {
+                throw new RuntimeException('Admin account not found.');
+            }
+            // Permanent protection: Super Admin can NEVER be deleted or deactivated
+            if (($target['role'] ?? '') === 'super_admin') {
+                throw new RuntimeException('Super Admin accounts are permanent and can never be deleted or deactivated.');
+            }
+            if ($action === 'delete_admin') {
+                $pdo->prepare('DELETE FROM admin_users WHERE id = :id AND role != "super_admin"')
+                    ->execute([':id' => $targetId]);
+                set_flash('success', 'Portal user removed.');
+            } else {
+                $pdo->prepare('UPDATE admin_users SET is_active = IF(is_active = 1, 0, 1) WHERE id = :id AND role != "super_admin"')
+                    ->execute([':id' => $targetId]);
+                set_flash('success', 'Portal user status updated.');
+            }
+            redirect('settings.php');
+        }
     } catch (Throwable $e) {
         set_flash('danger', $e->getMessage());
         redirect('settings.php');
@@ -178,14 +205,40 @@ render_portal_header('Site Settings & Admin Users', 'settings', $pdo);
               <th>User</th>
               <th>Role</th>
               <th>Last Login</th>
+              <?php if (($admin['role'] ?? '') === 'super_admin'): ?>
+                <th>Status / Action</th>
+              <?php endif; ?>
             </tr>
           </thead>
           <tbody>
             <?php foreach ($adminUsers as $u): ?>
+              <?php $isSuper = (($u['role'] ?? '') === 'super_admin'); ?>
               <tr>
                 <td><strong><?= e($u['full_name']) ?></strong><br><small style="color:#64748b;"><?= e($u['username']) ?> • <?= e($u['email']) ?></small></td>
-                <td><span class="badge badge-info"><?= e(str_replace('_', ' ', $u['role'])) ?></span></td>
+                <td><span class="badge <?= $isSuper ? 'badge-success' : 'badge-info' ?>"><?= e(str_replace('_', ' ', $u['role'])) ?></span></td>
                 <td><small><?= $u['last_login'] ? e(date('d M Y, H:i', strtotime($u['last_login']))) : 'Never' ?></small></td>
+                <?php if (($admin['role'] ?? '') === 'super_admin'): ?>
+                  <td>
+                    <?php if ($isSuper): ?>
+                      <span class="badge badge-success"><i class="fa fa-lock"></i> Permanent</span>
+                    <?php else: ?>
+                      <div class="actions-cell">
+                        <form method="post" style="display:inline;">
+                          <?= csrf_field() ?>
+                          <input type="hidden" name="action" value="toggle_admin">
+                          <input type="hidden" name="target_id" value="<?= (int) $u['id'] ?>">
+                          <button type="submit" class="btn btn-sm btn-outline"><?= (int) $u['is_active'] === 1 ? 'Disable' : 'Enable' ?></button>
+                        </form>
+                        <form method="post" style="display:inline;" data-confirm="Remove this portal user?">
+                          <?= csrf_field() ?>
+                          <input type="hidden" name="action" value="delete_admin">
+                          <input type="hidden" name="target_id" value="<?= (int) $u['id'] ?>">
+                          <button type="submit" class="btn btn-sm btn-danger" title="Delete user"><i class="fa fa-trash"></i></button>
+                        </form>
+                      </div>
+                    <?php endif; ?>
+                  </td>
+                <?php endif; ?>
               </tr>
             <?php endforeach; ?>
           </tbody>
